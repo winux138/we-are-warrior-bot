@@ -13,7 +13,7 @@ const END_OF_BATTLE_CONTINUE: Point = Point { x: 540, y: 1680 };
 const FOOD_TAB: Point = Point { x: 300, y: 2230 };
 const HOME_TAB: Point = Point { x: 530, y: 2230 };
 const UPGRADE_BUY: Point = Point { x: 885, y: 1425 };
-const HEALTH_BUY: Point = Point { x: 885, y: 1605 };
+const HEALTH_BUY: Point = Point { x: 885, y: 1567 };
 /// Red close cross on the coin offer popup. Never tap any purchase button there.
 const OFFER_CLOSE: Point = Point { x: 540, y: 1455 };
 const SKILL_ONE: Point = Point { x: 766, y: 1824 };
@@ -59,6 +59,7 @@ struct Context {
     event: EventStage,
     troops: u32,
     health_upgrade: bool,
+    upgrade_attempts: u32,
 }
 
 const fn troop_point(troops: u32) -> Point {
@@ -130,9 +131,15 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
         Screen::FoodTab => {
             if ctx.offer_seen {
                 ctx.offer_seen = false;
+                ctx.upgrade_attempts = 0;
+                ctx.battles_done = 0;
+                Some(HOME_TAB)
+            } else if ctx.upgrade_attempts >= 4 {
+                ctx.upgrade_attempts = 0;
                 ctx.battles_done = 0;
                 Some(HOME_TAB)
             } else {
+                ctx.upgrade_attempts += 1;
                 ctx.health_upgrade = !ctx.health_upgrade;
                 if ctx.health_upgrade {
                     Some(HEALTH_BUY)
