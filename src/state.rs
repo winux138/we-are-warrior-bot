@@ -189,12 +189,12 @@ const ANCHORS: &[(Screen, &[u8], Rect, f32)] = &[
         Screen::Battle,
         include_bytes!("../templates/event_battle.png"),
         Rect {
-            x: 540,
-            y: 1960,
-            width: 300,
-            height: 360,
+            x: 20,
+            y: 200,
+            width: 320,
+            height: 140,
         },
-        0.97,
+        0.90,
     ),
     (
         Screen::Notice,
@@ -332,6 +332,10 @@ mod tests {
         );
         assert_eq!(
             classify(include_bytes!("../fixtures/event_battle.png")),
+            Screen::Battle
+        );
+        assert_eq!(
+            classify(include_bytes!("../fixtures/event_battle_mid.png")),
             Screen::Battle
         );
         assert_eq!(
