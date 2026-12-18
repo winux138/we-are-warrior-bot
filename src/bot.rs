@@ -14,7 +14,6 @@ const END_OF_BATTLE_CONTINUE: Point = Point { x: 540, y: 1680 };
 const FOOD_TAB: Point = Point { x: 300, y: 2230 };
 const HOME_TAB: Point = Point { x: 530, y: 2230 };
 const UPGRADE_BUY: Point = Point { x: 885, y: 1425 };
-const HEALTH_BUY: Point = Point { x: 885, y: 1567 };
 const TROOP_BUY_MID: Point = Point { x: 534, y: 1015 };
 const TROOP_BUY_RIGHT: Point = Point { x: 840, y: 1015 };
 /// Red close cross on the coin offer popup. Never tap any purchase button there.
@@ -64,7 +63,6 @@ struct Context {
     offer_seen: bool,
     event: EventStage,
     troops: u32,
-    health_upgrade: bool,
     upgrade_attempts: u32,
 }
 
@@ -148,7 +146,7 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
                 ctx.upgrade_attempts = 0;
                 ctx.battles_done = 0;
                 Some(HOME_TAB)
-            } else if ctx.upgrade_attempts >= 4 {
+            } else if ctx.upgrade_attempts >= 6 {
                 ctx.upgrade_attempts = 0;
                 ctx.battles_done = 0;
                 Some(HOME_TAB)
@@ -158,7 +156,6 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
                 match attempt {
                     0 => Some(TROOP_BUY_MID),
                     1 => Some(TROOP_BUY_RIGHT),
-                    2 => Some(HEALTH_BUY),
                     _ => Some(UPGRADE_BUY),
                 }
             }
@@ -293,7 +290,9 @@ mod tests {
             next_action(&mut ctx, Screen::FoodTab),
             Some(TROOP_BUY_RIGHT)
         );
-        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(HEALTH_BUY));
+        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
+        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
+        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
         assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
         assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(HOME_TAB));
         assert_eq!(next_action(&mut ctx, Screen::Home), Some(HOME_START));
