@@ -1,5 +1,6 @@
 mod adb;
 mod image;
+mod template;
 
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
@@ -41,6 +42,14 @@ enum Command {
         input: PathBuf,
         output: PathBuf,
         factor: u32,
+    },
+    /// Find a template inside a screenshot
+    Find {
+        screen: PathBuf,
+        template: PathBuf,
+        /// Maximum mean absolute difference per channel (0-255)
+        #[arg(long, default_value_t = 8)]
+        tolerance: u8,
     },
 }
 
@@ -94,6 +103,25 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
             let small = image.downscale(factor)?;
             std::fs::write(&output, small.encode()?)?;
             info!(path = %output.display(), factor, "scaled");
+        }
+        Command::Find {
+            screen,
+            template,
+            tolerance,
+        } => {
+            let screen_bytes = std::fs::read(&screen)?;
+            let template_bytes = std::fs::read(&template)?;
+            let screen = image::RgbImage::decode(&screen_bytes)?;
+            let template = image::RgbImage::decode(&template_bytes)?;
+            let found = template::locate(&screen, &template, None, tolerance)?;
+            match found {
+                Some(template::Found { x, y }) => {
+                    info!(x, y, tolerance, "found");
+                }
+                None => {
+                    info!(tolerance, "not found");
+                }
+            }
         }
     }
     Ok(())

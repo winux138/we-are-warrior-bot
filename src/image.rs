@@ -15,6 +15,8 @@ pub enum ImageError {
     TooLarge,
     #[error("scale factor must be at least 1")]
     BadFactor,
+    #[error("pixel buffer length does not match the image dimensions")]
+    BadDimensions,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,6 +35,30 @@ pub struct RgbImage {
 }
 
 impl RgbImage {
+    pub fn new(width: u32, height: u32, pixels: Vec<u8>) -> std::result::Result<Self, ImageError> {
+        let expected = u64::from(width) * u64::from(height) * 3;
+        if u64::try_from(pixels.len()) != Ok(expected) {
+            return Err(ImageError::BadDimensions);
+        }
+        Ok(Self {
+            width,
+            height,
+            pixels,
+        })
+    }
+
+    pub const fn width(&self) -> u32 {
+        self.width
+    }
+
+    pub const fn height(&self) -> u32 {
+        self.height
+    }
+
+    pub fn pixels(&self) -> &[u8] {
+        &self.pixels
+    }
+
     pub fn decode(data: &[u8]) -> std::result::Result<Self, ImageError> {
         let decoder = Decoder::new(std::io::Cursor::new(data));
         let mut reader = decoder.read_info()?;
@@ -60,11 +86,7 @@ impl RgbImage {
             other @ ColorType::Indexed => return Err(ImageError::UnsupportedColor(other)),
         };
 
-        Ok(Self {
-            width,
-            height,
-            pixels,
-        })
+        Self::new(width, height, pixels)
     }
 
     pub fn encode(&self) -> std::result::Result<Vec<u8>, ImageError> {
@@ -79,24 +101,20 @@ impl RgbImage {
     }
 
     pub fn crop(&self, rect: Rect) -> std::result::Result<Self, ImageError> {
-        let x_end = rect.x.checked_add(rect.width);
-        let y_end = rect.y.checked_add(rect.height);
-        let inside = matches!((x_end, y_end), (Some(x_end), Some(y_end)) if x_end <= self.width && y_end <= self.height);
-        if !inside {
-            return Err(ImageError::CropOutOfBounds);
-        }
+        let (_, y_end) = rect
+            .x
+            .checked_add(rect.width)
+            .zip(rect.y.checked_add(rect.height))
+            .filter(|&(x_end, y_end)| x_end <= self.width && y_end <= self.height)
+            .ok_or(ImageError::CropOutOfBounds)?;
 
         let mut pixels = Vec::with_capacity((rect.width * rect.height * 3) as usize);
-        for row in rect.y..y_end.unwrap_or(rect.y) {
+        for row in rect.y..y_end {
             let start = ((row * self.width + rect.x) * 3) as usize;
             let len = (rect.width * 3) as usize;
             pixels.extend_from_slice(&self.pixels[start..start + len]);
         }
-        Ok(Self {
-            width: rect.width,
-            height: rect.height,
-            pixels,
-        })
+        Self::new(rect.width, rect.height, pixels)
     }
 
     pub fn downscale(&self, factor: u32) -> std::result::Result<Self, ImageError> {
@@ -124,11 +142,7 @@ impl RgbImage {
                 }));
             }
         }
-        Ok(Self {
-            width,
-            height,
-            pixels,
-        })
+        Self::new(width, height, pixels)
     }
 }
 
@@ -139,11 +153,7 @@ mod tests {
 
     #[test]
     fn roundtrip_and_crop() {
-        let image = RgbImage {
-            width: 2,
-            height: 2,
-            pixels: vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
-        };
+        let image = RgbImage::new(2, 2, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).unwrap();
         let decoded = RgbImage::decode(&image.encode().unwrap()).unwrap();
         assert_eq!(decoded, image);
 
@@ -164,6 +174,12 @@ mod tests {
             height: 1,
         });
         assert!(matches!(outside, Err(ImageError::CropOutOfBounds)));
+
+        assert!(RgbImage::new(1, 1, vec![0; 3]).is_ok());
+        assert!(matches!(
+            RgbImage::new(2, 2, vec![0; 3]),
+            Err(ImageError::BadDimensions)
+        ));
 
         let small = image.downscale(2).unwrap();
         assert_eq!(small.width, 1);
