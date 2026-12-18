@@ -28,7 +28,6 @@ const SHOP_TAB: Point = Point { x: 930, y: 2230 };
 const SPACE_CHEST_GET: Point = Point { x: 885, y: 1975 };
 const CHEST_BLUE_GET: Point = Point { x: 540, y: 1790 };
 const EVENT_INTRO_ENTER: Point = Point { x: 540, y: 1726 };
-const EVOLUTION_OPEN: Point = Point { x: 675, y: 1990 };
 const EVOLUTION_CONFIRM: Point = Point { x: 540, y: 1580 };
 const NEW_WORLD_CONTINUE: Point = Point { x: 540, y: 2000 };
 const STATS_CLOSE: Point = Point { x: 540, y: 1875 };
@@ -67,7 +66,6 @@ struct Context {
     event: EventStage,
     troops: u32,
     upgrade_attempts: u32,
-    progress_pending: bool,
 }
 
 const fn troop_point(troops: u32) -> Point {
@@ -131,10 +129,7 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             Some(NOTICE_CLOSE)
         }
         Screen::Stats => Some(STATS_CLOSE),
-        Screen::Evolution => {
-            ctx.progress_pending = false;
-            Some(EVOLUTION_CONFIRM)
-        }
+        Screen::Evolution => Some(EVOLUTION_CONFIRM),
         Screen::NewWorld => {
             ctx.troops = 0;
             ctx.battles_done = 0;
@@ -145,24 +140,14 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
         }
         Screen::Result => Some(RESULT_CONTINUE),
         Screen::Summary => Some(SUMMARY_CONTINUE),
-        Screen::Victory => {
-            if !matches!(ctx.event, EventStage::Normal) {
-                ctx.event = EventStage::NeedEntry;
-                ctx.progress_pending = true;
-            }
-            Some(END_OF_BATTLE_CONTINUE)
-        }
-        Screen::EndOfBattle => {
+        Screen::Victory | Screen::EndOfBattle => {
             if !matches!(ctx.event, EventStage::Normal) {
                 ctx.event = EventStage::NeedEntry;
             }
             Some(END_OF_BATTLE_CONTINUE)
         }
         Screen::FoodTab => {
-            if ctx.progress_pending {
-                ctx.upgrade_attempts = 0;
-                Some(EVOLUTION_OPEN)
-            } else if ctx.upgrade_attempts >= 6 {
+            if ctx.upgrade_attempts >= 6 {
                 ctx.upgrade_attempts = 0;
                 ctx.battles_done = 0;
                 Some(HOME_TAB)
@@ -194,8 +179,7 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             }
             if matches!(ctx.event, EventStage::NeedEntry) {
                 Some(SHOP_TAB)
-            } else if ctx.progress_pending
-                || ctx.battles_done >= BATTLES_PER_CYCLE
+            } else if ctx.battles_done >= BATTLES_PER_CYCLE
                 || (matches!(ctx.event, EventStage::Entered) && ctx.troops == 0)
             {
                 Some(FOOD_TAB)
