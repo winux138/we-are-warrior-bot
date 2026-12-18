@@ -8,6 +8,8 @@ pub enum Screen {
     Battle,
     Result,
     Summary,
+    FoodTab,
+    Offer,
     EndOfBattle,
     Unknown,
 }
@@ -19,6 +21,8 @@ impl Screen {
             Self::Battle => "battle",
             Self::Result => "result",
             Self::Summary => "summary",
+            Self::FoodTab => "food_tab",
+            Self::Offer => "offer",
             Self::EndOfBattle => "end_of_battle",
             Self::Unknown => "unknown",
         }
@@ -107,6 +111,28 @@ impl Classifier {
                     0.97,
                 )?,
                 load_anchor(
+                    Screen::FoodTab,
+                    include_bytes!("../templates/food_tab.png"),
+                    Rect {
+                        x: 140,
+                        y: 1920,
+                        width: 480,
+                        height: 230,
+                    },
+                    0.97,
+                )?,
+                load_anchor(
+                    Screen::Offer,
+                    include_bytes!("../templates/offer.png"),
+                    Rect {
+                        x: 140,
+                        y: 620,
+                        width: 800,
+                        height: 320,
+                    },
+                    0.97,
+                )?,
+                load_anchor(
                     Screen::EndOfBattle,
                     include_bytes!("../templates/end_of_battle.png"),
                     Rect {
@@ -176,6 +202,14 @@ mod tests {
         assert_eq!(
             classify(include_bytes!("../fixtures/summary.png")),
             Screen::Summary
+        );
+        assert_eq!(
+            classify(include_bytes!("../fixtures/food_tab.png")),
+            Screen::FoodTab
+        );
+        assert_eq!(
+            classify(include_bytes!("../fixtures/coin_offer.png")),
+            Screen::Offer
         );
     }
 }

@@ -11,7 +11,13 @@ const BATTLE_TROOP: Point = Point { x: 855, y: 2030 };
 const RESULT_CONTINUE: Point = Point { x: 540, y: 1500 };
 const SUMMARY_CONTINUE: Point = Point { x: 540, y: 1690 };
 const END_OF_BATTLE_CONTINUE: Point = Point { x: 540, y: 1680 };
+const FOOD_TAB: Point = Point { x: 300, y: 2230 };
+const HOME_TAB: Point = Point { x: 530, y: 2230 };
+const UPGRADE_BUY: Point = Point { x: 885, y: 1425 };
+/// Red close cross on the coin offer popup. Never tap any purchase button there.
+const OFFER_CLOSE: Point = Point { x: 540, y: 1455 };
 
+const BATTLES_PER_CYCLE: u32 = 3;
 const BATTLE_TAPS_PER_CHECK: u32 = 3;
 const UNKNOWN_RETRIES: u32 = 5;
 const TAP_PAUSE: Duration = Duration::from_millis(150);
@@ -28,14 +34,45 @@ pub enum BotError {
     State(#[from] StateError),
 }
 
-pub const fn action_for(screen: Screen) -> Option<Point> {
+#[derive(Debug, Default)]
+struct Context {
+    battles_done: u32,
+    in_battle: bool,
+    upgrade_tapped: bool,
+}
+
+const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
     match screen {
-        Screen::Home => Some(HOME_START),
-        Screen::Battle => Some(BATTLE_TROOP),
+        Screen::Battle => {
+            ctx.in_battle = true;
+            Some(BATTLE_TROOP)
+        }
+        Screen::Unknown => None,
+        Screen::Offer => Some(OFFER_CLOSE),
         Screen::Result => Some(RESULT_CONTINUE),
         Screen::Summary => Some(SUMMARY_CONTINUE),
         Screen::EndOfBattle => Some(END_OF_BATTLE_CONTINUE),
-        Screen::Unknown => None,
+        Screen::FoodTab => {
+            if ctx.upgrade_tapped {
+                ctx.upgrade_tapped = false;
+                ctx.battles_done = 0;
+                Some(HOME_TAB)
+            } else {
+                ctx.upgrade_tapped = true;
+                Some(UPGRADE_BUY)
+            }
+        }
+        Screen::Home => {
+            if ctx.in_battle {
+                ctx.in_battle = false;
+                ctx.battles_done += 1;
+            }
+            if ctx.battles_done >= BATTLES_PER_CYCLE {
+                Some(FOOD_TAB)
+            } else {
+                Some(HOME_START)
+            }
+        }
     }
 }
 
@@ -53,9 +90,10 @@ fn observe(classifier: &Classifier) -> std::result::Result<Screen, BotError> {
 }
 
 pub fn run(classifier: &Classifier, max_steps: u32) -> std::result::Result<(), BotError> {
+    let mut ctx = Context::default();
     for step in 1..=max_steps {
         let screen = observe(classifier)?;
-        let Some(point) = action_for(screen) else {
+        let Some(point) = next_action(&mut ctx, screen) else {
             warn!(step, screen = screen.as_str(), "unknown screen, stopping");
             return Ok(());
         };
@@ -83,20 +121,38 @@ pub fn run(classifier: &Classifier, max_steps: u32) -> std::result::Result<(), B
 }
 
 #[cfg(test)]
-// Source-local tests: action bindings are private to the loop.
+// Source-local tests: the cycle rules are private to the loop.
 mod tests {
     use super::*;
 
     #[test]
-    fn maps_every_known_screen_to_a_point() {
-        assert_eq!(action_for(Screen::Home), Some(HOME_START));
-        assert_eq!(action_for(Screen::Battle), Some(BATTLE_TROOP));
-        assert_eq!(action_for(Screen::Result), Some(RESULT_CONTINUE));
-        assert_eq!(action_for(Screen::Summary), Some(SUMMARY_CONTINUE));
-        assert_eq!(
-            action_for(Screen::EndOfBattle),
-            Some(END_OF_BATTLE_CONTINUE)
-        );
-        assert_eq!(action_for(Screen::Unknown), None);
+    fn plays_three_battles_then_tries_the_upgrade() {
+        let mut ctx = Context::default();
+        assert_eq!(next_action(&mut ctx, Screen::Home), Some(HOME_START));
+        for battle in 1..=BATTLES_PER_CYCLE {
+            assert_eq!(next_action(&mut ctx, Screen::Battle), Some(BATTLE_TROOP));
+            assert_eq!(
+                next_action(&mut ctx, Screen::EndOfBattle),
+                Some(END_OF_BATTLE_CONTINUE)
+            );
+            let action = next_action(&mut ctx, Screen::Home);
+            if battle < BATTLES_PER_CYCLE {
+                assert_eq!(action, Some(HOME_START));
+            } else {
+                assert_eq!(action, Some(FOOD_TAB));
+            }
+        }
+
+        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
+        assert_eq!(next_action(&mut ctx, Screen::Offer), Some(OFFER_CLOSE));
+        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(HOME_TAB));
+        assert_eq!(next_action(&mut ctx, Screen::Home), Some(HOME_START));
+        assert_eq!(ctx.battles_done, 0);
+    }
+
+    #[test]
+    fn unknown_screen_stops_the_loop() {
+        let mut ctx = Context::default();
+        assert_eq!(next_action(&mut ctx, Screen::Unknown), None);
     }
 }
