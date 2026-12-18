@@ -223,13 +223,13 @@ pub fn run(
             warn!(step, screen = screen.as_str(), "unknown screen, stopping");
             return Ok(());
         };
-        if screen == Screen::Shop {
-            if let Some(found) = template::locate(&image, &get_button, None, 0.98)? {
-                point = Point {
-                    x: found.x + 70,
-                    y: found.y + 37,
-                };
-            }
+        if screen == Screen::Shop
+            && let Some(found) = template::locate(&image, &get_button, None, 0.98)?
+        {
+            point = Point {
+                x: found.x + 70,
+                y: found.y + 37,
+            };
         }
 
         let taps = if screen == Screen::Battle {
