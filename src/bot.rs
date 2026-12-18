@@ -122,6 +122,10 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             ctx.event = EventStage::Entered;
             Some(EVENT_INTRO_ENTER)
         }
+        Screen::EventExit => {
+            ctx.event = EventStage::NeedEntry;
+            Some(EVENT_INTRO_ENTER)
+        }
         Screen::Notice => {
             if !matches!(ctx.event, EventStage::Normal) {
                 ctx.event = EventStage::NeedEntry;

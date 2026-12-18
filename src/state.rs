@@ -15,6 +15,7 @@ pub enum Screen {
     Shop,
     ChestPopup,
     EventIntro,
+    EventExit,
     Notice,
     Victory,
     EndOfBattle,
@@ -35,6 +36,7 @@ impl Screen {
             Self::Shop => "shop",
             Self::ChestPopup => "chest_popup",
             Self::EventIntro => "event_intro",
+            Self::EventExit => "event_exit",
             Self::Notice => "notice",
             Self::Victory => "victory",
             Self::EndOfBattle => "end_of_battle",
@@ -210,6 +212,17 @@ const ANCHORS: &[(Screen, &[u8], Rect, f32)] = &[
         0.90,
     ),
     (
+        Screen::EventExit,
+        include_bytes!("../templates/event_intro_exit.png"),
+        Rect {
+            x: 380,
+            y: 1630,
+            width: 320,
+            height: 190,
+        },
+        0.97,
+    ),
+    (
         Screen::Notice,
         include_bytes!("../templates/notice.png"),
         Rect {
@@ -358,6 +371,10 @@ mod tests {
         assert_eq!(
             classify(include_bytes!("../fixtures/notice.png")),
             Screen::Notice
+        );
+        assert_eq!(
+            classify(include_bytes!("../fixtures/event_intro_exit.png")),
+            Screen::EventExit
         );
     }
 }
