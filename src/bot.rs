@@ -18,6 +18,8 @@ const UPGRADE_BUY: Point = Point { x: 885, y: 1425 };
 const OFFER_CLOSE: Point = Point { x: 540, y: 1455 };
 const SKILL_ONE: Point = Point { x: 766, y: 1824 };
 const SKILL_TWO: Point = Point { x: 948, y: 1824 };
+/// Red close cross on the rewarded-ad popup. Never tap any claim button there.
+const AD_CLOSE: Point = Point { x: 540, y: 2070 };
 
 const BATTLES_PER_CYCLE: u32 = 3;
 const BATTLE_TAPS_PER_CHECK: u32 = 3;
@@ -54,6 +56,7 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             ctx.offer_seen = true;
             Some(OFFER_CLOSE)
         }
+        Screen::AdReward => Some(AD_CLOSE),
         Screen::Result => Some(RESULT_CONTINUE),
         Screen::Summary => Some(SUMMARY_CONTINUE),
         Screen::Victory | Screen::EndOfBattle => Some(END_OF_BATTLE_CONTINUE),

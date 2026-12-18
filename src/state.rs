@@ -10,6 +10,7 @@ pub enum Screen {
     Summary,
     FoodTab,
     Offer,
+    AdReward,
     Victory,
     EndOfBattle,
     Unknown,
@@ -24,6 +25,7 @@ impl Screen {
             Self::Summary => "summary",
             Self::FoodTab => "food_tab",
             Self::Offer => "offer",
+            Self::AdReward => "ad_reward",
             Self::Victory => "victory",
             Self::EndOfBattle => "end_of_battle",
             Self::Unknown => "unknown",
@@ -64,100 +66,117 @@ fn load_anchor(
     })
 }
 
+const ANCHORS: &[(Screen, &[u8], Rect, f32)] = &[
+    (
+        Screen::Home,
+        include_bytes!("../templates/home.png"),
+        Rect {
+            x: 380,
+            y: 1540,
+            width: 320,
+            height: 240,
+        },
+        0.98,
+    ),
+    (
+        Screen::Battle,
+        include_bytes!("../templates/battle.png"),
+        Rect {
+            x: 350,
+            y: 1960,
+            width: 600,
+            height: 400,
+        },
+        0.97,
+    ),
+    (
+        Screen::Result,
+        include_bytes!("../templates/result.png"),
+        Rect {
+            x: 300,
+            y: 1000,
+            width: 480,
+            height: 300,
+        },
+        0.97,
+    ),
+    (
+        Screen::Summary,
+        include_bytes!("../templates/summary.png"),
+        Rect {
+            x: 120,
+            y: 840,
+            width: 260,
+            height: 180,
+        },
+        0.97,
+    ),
+    (
+        Screen::FoodTab,
+        include_bytes!("../templates/food_tab.png"),
+        Rect {
+            x: 140,
+            y: 1920,
+            width: 480,
+            height: 230,
+        },
+        0.97,
+    ),
+    (
+        Screen::Offer,
+        include_bytes!("../templates/offer.png"),
+        Rect {
+            x: 300,
+            y: 650,
+            width: 480,
+            height: 190,
+        },
+        0.97,
+    ),
+    (
+        Screen::AdReward,
+        include_bytes!("../templates/ad_reward.png"),
+        Rect {
+            x: 200,
+            y: 250,
+            width: 700,
+            height: 450,
+        },
+        0.97,
+    ),
+    (
+        Screen::Victory,
+        include_bytes!("../templates/victory.png"),
+        Rect {
+            x: 340,
+            y: 680,
+            width: 420,
+            height: 180,
+        },
+        0.97,
+    ),
+    (
+        Screen::EndOfBattle,
+        include_bytes!("../templates/end_of_battle.png"),
+        Rect {
+            x: 340,
+            y: 1500,
+            width: 400,
+            height: 300,
+        },
+        0.97,
+    ),
+];
+
 impl Classifier {
     pub fn load() -> std::result::Result<Self, StateError> {
-        Ok(Self {
-            anchors: vec![
-                load_anchor(
-                    Screen::Home,
-                    include_bytes!("../templates/home.png"),
-                    Rect {
-                        x: 380,
-                        y: 1540,
-                        width: 320,
-                        height: 240,
-                    },
-                    0.98,
-                )?,
-                load_anchor(
-                    Screen::Battle,
-                    include_bytes!("../templates/battle.png"),
-                    Rect {
-                        x: 350,
-                        y: 1960,
-                        width: 600,
-                        height: 400,
-                    },
-                    0.97,
-                )?,
-                load_anchor(
-                    Screen::Result,
-                    include_bytes!("../templates/result.png"),
-                    Rect {
-                        x: 300,
-                        y: 1000,
-                        width: 480,
-                        height: 300,
-                    },
-                    0.97,
-                )?,
-                load_anchor(
-                    Screen::Summary,
-                    include_bytes!("../templates/summary.png"),
-                    Rect {
-                        x: 120,
-                        y: 840,
-                        width: 260,
-                        height: 180,
-                    },
-                    0.97,
-                )?,
-                load_anchor(
-                    Screen::FoodTab,
-                    include_bytes!("../templates/food_tab.png"),
-                    Rect {
-                        x: 140,
-                        y: 1920,
-                        width: 480,
-                        height: 230,
-                    },
-                    0.97,
-                )?,
-                load_anchor(
-                    Screen::Offer,
-                    include_bytes!("../templates/offer.png"),
-                    Rect {
-                        x: 300,
-                        y: 650,
-                        width: 480,
-                        height: 190,
-                    },
-                    0.97,
-                )?,
-                load_anchor(
-                    Screen::Victory,
-                    include_bytes!("../templates/victory.png"),
-                    Rect {
-                        x: 340,
-                        y: 680,
-                        width: 420,
-                        height: 180,
-                    },
-                    0.97,
-                )?,
-                load_anchor(
-                    Screen::EndOfBattle,
-                    include_bytes!("../templates/end_of_battle.png"),
-                    Rect {
-                        x: 340,
-                        y: 1500,
-                        width: 400,
-                        height: 300,
-                    },
-                    0.97,
-                )?,
-            ],
-        })
+        let anchors = ANCHORS
+            .iter()
+            .map(|&(screen, bytes, region, threshold)| {
+                load_anchor(screen, bytes, region, threshold)
+            })
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(Self { anchors })
     }
 
     pub fn classify(&self, screen: &RgbImage) -> std::result::Result<Screen, StateError> {
@@ -231,6 +250,10 @@ mod tests {
         assert_eq!(
             classify(include_bytes!("../fixtures/victory.png")),
             Screen::Victory
+        );
+        assert_eq!(
+            classify(include_bytes!("../fixtures/ad_reward.png")),
+            Screen::AdReward
         );
     }
 }
