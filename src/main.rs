@@ -1,5 +1,6 @@
 mod adb;
 mod image;
+mod state;
 mod template;
 
 use clap::{Parser, Subcommand};
@@ -43,6 +44,8 @@ enum Command {
         output: PathBuf,
         factor: u32,
     },
+    /// Classify the current phone screen, or a PNG file when given
+    State { file: Option<PathBuf> },
     /// Report the bounding box of changed pixels between two PNG files
     Diff {
         a: PathBuf,
@@ -110,6 +113,20 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
             let small = image.downscale(factor)?;
             std::fs::write(&output, small.encode()?)?;
             info!(path = %output.display(), factor, "scaled");
+        }
+        Command::State { file } => {
+            let started = Instant::now();
+            let bytes = match file {
+                Some(path) => std::fs::read(path)?,
+                None => adb::screenshot()?,
+            };
+            let screen = image::RgbImage::decode(&bytes)?;
+            let screen_state = state::Classifier::load()?.classify(&screen)?;
+            info!(
+                screen = screen_state.as_str(),
+                ms = started.elapsed().as_millis(),
+                "classified"
+            );
         }
         Command::Diff { a, b, threshold } => {
             let first = image::RgbImage::decode(&std::fs::read(&a)?)?;
