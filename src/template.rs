@@ -1,5 +1,10 @@
-use crate::image::{Rect, RgbImage};
+use crate::image::{ImageError, Rect, RgbImage};
+use image::GrayImage;
+use imageproc::template_matching::{MatchTemplateMethod, find_extremes, match_template};
 use thiserror::Error;
+
+const COARSE_SCALE: u32 = 4;
+const COARSE_MIN_SIDE: u32 = 16;
 
 #[derive(Debug, Error)]
 pub enum MatchError {
@@ -7,86 +12,115 @@ pub enum MatchError {
     RegionOutOfBounds,
     #[error("template is larger than the search region")]
     TemplateTooLarge,
+    #[error("image error: {0}")]
+    Image(#[from] ImageError),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Found {
     pub x: u32,
     pub y: u32,
+    pub score: f32,
 }
 
-struct GrayImage {
-    width: usize,
-    height: usize,
-    pixels: Vec<u8>,
+fn to_gray(image: &RgbImage) -> GrayImage {
+    let pixels = image
+        .pixels()
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|p| {
+            let luma =
+                (299 * u32::from(p[0]) + 587 * u32::from(p[1]) + 114 * u32::from(p[2])) / 1000;
+            u8::try_from(luma).expect("luma value fits in u8")
+        })
+        .collect();
+    GrayImage::from_raw(image.width(), image.height(), pixels)
+        .expect("pixel count matches image dimensions")
 }
 
-impl GrayImage {
-    fn from_rgb(image: &RgbImage) -> Self {
-        let pixels = image
-            .pixels()
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .map(|p| {
-                let luma =
-                    (299 * u32::from(p[0]) + 587 * u32::from(p[1]) + 114 * u32::from(p[2])) / 1000;
-                u8::try_from(luma).expect("luma value fits in u8")
-            })
-            .collect();
-        Self {
-            width: image.width() as usize,
-            height: image.height() as usize,
-            pixels,
-        }
+fn best_match(image: &GrayImage, template: &GrayImage) -> Option<Found> {
+    if template.width() > image.width() || template.height() > image.height() {
+        return None;
+    }
+    let scores = match_template(
+        image,
+        template,
+        MatchTemplateMethod::CrossCorrelationNormalized,
+    );
+    let extremes = find_extremes(&scores);
+    if extremes.max_value.is_finite() {
+        Some(Found {
+            x: extremes.max_value_location.0,
+            y: extremes.max_value_location.1,
+            score: extremes.max_value,
+        })
+    } else {
+        None
     }
 }
 
-fn max_sum(tolerance: u8, template: &GrayImage) -> u64 {
-    u64::from(tolerance) * (template.width * template.height) as u64
-}
-
-fn matches_at(
-    screen: &GrayImage,
-    template: &GrayImage,
-    x: usize,
-    y: usize,
-    step: usize,
-    limit: u64,
-) -> bool {
-    let mut sum = 0u64;
-    let mut ty = 0;
-    while ty < template.height {
-        let screen_row = (y + ty) * screen.width + x;
-        let template_row = ty * template.width;
-        let mut tx = 0;
-        while tx < template.width {
-            let diff = u32::abs_diff(
-                u32::from(screen.pixels[screen_row + tx]),
-                u32::from(template.pixels[template_row + tx]),
-            );
-            sum += u64::from(diff);
-            if sum > limit {
-                return false;
-            }
-            tx += step;
-        }
-        ty += step;
+fn locate_in_region(
+    screen_region: &RgbImage,
+    template: &RgbImage,
+    template_gray: &GrayImage,
+    region: Rect,
+) -> Option<Found> {
+    let min_side = template.width().min(template.height());
+    let scale = if min_side >= COARSE_MIN_SIDE {
+        COARSE_SCALE
+    } else {
+        1
+    };
+    if scale == 1 {
+        let found = best_match(&to_gray(screen_region), template_gray)?;
+        return Some(Found {
+            x: region.x + found.x,
+            y: region.y + found.y,
+            score: found.score,
+        });
     }
-    true
-}
 
-const fn sample_count(template: &GrayImage, step: usize) -> u64 {
-    let cols = template.width.div_ceil(step);
-    let rows = template.height.div_ceil(step);
-    (cols * rows) as u64
+    let screen_small = screen_region.downscale(scale).ok()?;
+    let template_small = template.downscale(scale).ok()?;
+    let coarse = best_match(&to_gray(&screen_small), &to_gray(&template_small))?;
+
+    let tw = template.width();
+    let th = template.height();
+    let extra = scale * 2;
+    let expected_x = region.x + coarse.x * scale;
+    let expected_y = region.y + coarse.y * scale;
+    let max_x = region.x + region.width - tw;
+    let max_y = region.y + region.height - th;
+    let win_x = expected_x.saturating_sub(extra).clamp(region.x, max_x);
+    let win_y = expected_y.saturating_sub(extra).clamp(region.y, max_y);
+    let right = (expected_x + tw + extra)
+        .min(region.x + region.width)
+        .max(win_x + tw);
+    let bottom = (expected_y + th + extra)
+        .min(region.y + region.height)
+        .max(win_y + th);
+    let window = screen_region
+        .crop(Rect {
+            x: win_x - region.x,
+            y: win_y - region.y,
+            width: right - win_x,
+            height: bottom - win_y,
+        })
+        .ok()?;
+    let refined = best_match(&to_gray(&window), template_gray)?;
+    Some(Found {
+        x: win_x + refined.x,
+        y: win_y + refined.y,
+        score: refined.score,
+    })
 }
 
 pub fn locate(
     screen: &RgbImage,
     template: &RgbImage,
     region: Option<Rect>,
-    tolerance: u8,
+    threshold: f32,
 ) -> std::result::Result<Option<Found>, MatchError> {
     let region = region.unwrap_or_else(|| Rect {
         x: 0,
@@ -94,80 +128,101 @@ pub fn locate(
         width: screen.width(),
         height: screen.height(),
     });
-    let screen = GrayImage::from_rgb(screen);
-    let template = GrayImage::from_rgb(template);
     let x_end = region
         .x
         .checked_add(region.width)
-        .filter(|&end| end as usize <= screen.width)
+        .filter(|&end| end <= screen.width())
         .ok_or(MatchError::RegionOutOfBounds)?;
     let y_end = region
         .y
         .checked_add(region.height)
-        .filter(|&end| end as usize <= screen.height)
+        .filter(|&end| end <= screen.height())
         .ok_or(MatchError::RegionOutOfBounds)?;
-    if template.width > region.width as usize || template.height > region.height as usize {
+    let _ = (x_end, y_end);
+    if template.width() > region.width || template.height() > region.height {
         return Err(MatchError::TemplateTooLarge);
     }
 
-    let full_limit = max_sum(tolerance, &template);
-    let step = (template.width.min(template.height) / 16).max(1);
-    let coarse_limit = u64::from(tolerance) * sample_count(&template, step);
-    let last_x = x_end as usize - template.width;
-    let last_y = y_end as usize - template.height;
-    for y in region.y as usize..=last_y {
-        for x in region.x as usize..=last_x {
-            let coarse = matches_at(&screen, &template, x, y, step, coarse_limit);
-            if coarse && matches_at(&screen, &template, x, y, 1, full_limit) {
-                return Ok(Some(Found {
-                    x: u32::try_from(x).expect("x fits in the screen width"),
-                    y: u32::try_from(y).expect("y fits in the screen height"),
-                }));
-            }
-        }
-    }
-    Ok(None)
+    let screen_region = screen.crop(region)?;
+    let template_gray = to_gray(template);
+    let found = locate_in_region(&screen_region, template, &template_gray, region);
+    Ok(found.filter(|found| found.score >= threshold))
 }
 
 #[cfg(test)]
-// Source-local tests: GrayImage and matches_at are private helpers.
+// Source-local tests: matching helpers are private.
 mod tests {
     use super::*;
 
-    fn solid(width: u32, height: u32, rgb: [u8; 3]) -> RgbImage {
-        RgbImage::new(width, height, rgb.repeat((width * height) as usize)).unwrap()
+    fn gradient_image() -> RgbImage {
+        let mut pixels = Vec::new();
+        for y in 0..12u8 {
+            for x in 0..12u8 {
+                let value = if (4..9).contains(&x) && (4..9).contains(&y) {
+                    40 + (x - 4) * 20 + (y - 4) * 10
+                } else {
+                    20
+                };
+                pixels.extend([value, value, value]);
+            }
+        }
+        RgbImage::new(12, 12, pixels).unwrap()
     }
 
     #[test]
-    fn locates_template_and_rejects_changed_pixels() {
-        let mut pixels = vec![10u8; 10 * 10 * 3];
-        for y in 3usize..6 {
-            for x in 4usize..7 {
-                let start = (y * 10 + x) * 3;
-                pixels[start..start + 3].copy_from_slice(&[250, 250, 250]);
-            }
-        }
-        let screen = RgbImage::new(10, 10, pixels).unwrap();
+    fn finds_template_under_brightness_shift() {
+        let screen = gradient_image();
         let template = screen
             .crop(Rect {
                 x: 4,
-                y: 3,
-                width: 3,
-                height: 3,
+                y: 4,
+                width: 5,
+                height: 5,
             })
             .unwrap();
-        assert_eq!(
-            locate(&screen, &template, None, 0).unwrap(),
-            Some(Found { x: 4, y: 3 })
-        );
+        let found = locate(&screen, &template, None, 0.99).unwrap().unwrap();
+        assert_eq!((found.x, found.y), (4, 4));
+        assert!(found.score > 0.99);
 
-        let wrong = solid(3, 3, [0, 0, 0]);
-        assert_eq!(locate(&screen, &wrong, None, 0).unwrap(), None);
-        let big = solid(11, 11, [0, 0, 0]);
-        let screen = solid(10, 10, [0, 0, 0]);
+        let shifted = RgbImage::new(
+            12,
+            12,
+            screen
+                .pixels()
+                .iter()
+                .map(|&pixel| pixel.saturating_add(25))
+                .collect(),
+        )
+        .unwrap();
+        let found = locate(&shifted, &template, None, 0.95).unwrap().unwrap();
+        assert_eq!((found.x, found.y), (4, 4));
+    }
+
+    #[test]
+    fn rejects_bad_region_and_oversized_template() {
+        let screen = gradient_image();
+        let template = RgbImage::new(13, 13, vec![0; 13 * 13 * 3]).unwrap();
         assert!(matches!(
-            locate(&screen, &big, None, 0),
+            locate(&screen, &template, None, 0.9),
             Err(MatchError::TemplateTooLarge)
+        ));
+        let region = Rect {
+            x: 10,
+            y: 0,
+            width: 5,
+            height: 5,
+        };
+        let template = screen
+            .crop(Rect {
+                x: 0,
+                y: 0,
+                width: 2,
+                height: 2,
+            })
+            .unwrap();
+        assert!(matches!(
+            locate(&screen, &template, Some(region), 0.9),
+            Err(MatchError::RegionOutOfBounds)
         ));
     }
 }

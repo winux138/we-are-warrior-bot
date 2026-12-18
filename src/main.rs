@@ -47,9 +47,9 @@ enum Command {
     Find {
         screen: PathBuf,
         template: PathBuf,
-        /// Maximum mean absolute difference per channel (0-255)
-        #[arg(long, default_value_t = 8)]
-        tolerance: u8,
+        /// Minimum normalised cross-correlation score (0-1)
+        #[arg(long, default_value_t = 0.9)]
+        threshold: f32,
     },
 }
 
@@ -107,19 +107,19 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         Command::Find {
             screen,
             template,
-            tolerance,
+            threshold,
         } => {
             let screen_bytes = std::fs::read(&screen)?;
             let template_bytes = std::fs::read(&template)?;
             let screen = image::RgbImage::decode(&screen_bytes)?;
             let template = image::RgbImage::decode(&template_bytes)?;
-            let found = template::locate(&screen, &template, None, tolerance)?;
+            let found = template::locate(&screen, &template, None, threshold)?;
             match found {
-                Some(template::Found { x, y }) => {
-                    info!(x, y, tolerance, "found");
+                Some(template::Found { x, y, score }) => {
+                    info!(x, y, score, "found");
                 }
                 None => {
-                    info!(tolerance, "not found");
+                    info!(threshold, "not found");
                 }
             }
         }
