@@ -7,6 +7,7 @@ pub enum Screen {
     Home,
     Battle,
     Result,
+    Summary,
     EndOfBattle,
     Unknown,
 }
@@ -17,6 +18,7 @@ impl Screen {
             Self::Home => "home",
             Self::Battle => "battle",
             Self::Result => "result",
+            Self::Summary => "summary",
             Self::EndOfBattle => "end_of_battle",
             Self::Unknown => "unknown",
         }
@@ -94,6 +96,17 @@ impl Classifier {
                     0.97,
                 )?,
                 load_anchor(
+                    Screen::Summary,
+                    include_bytes!("../templates/summary.png"),
+                    Rect {
+                        x: 120,
+                        y: 840,
+                        width: 260,
+                        height: 180,
+                    },
+                    0.97,
+                )?,
+                load_anchor(
                     Screen::EndOfBattle,
                     include_bytes!("../templates/end_of_battle.png"),
                     Rect {
@@ -159,6 +172,10 @@ mod tests {
         assert_eq!(
             classify(include_bytes!("../fixtures/end_of_battle.png")),
             Screen::EndOfBattle
+        );
+        assert_eq!(
+            classify(include_bytes!("../fixtures/summary.png")),
+            Screen::Summary
         );
     }
 }
