@@ -30,6 +30,7 @@ const CHEST_BLUE_GET: Point = Point { x: 540, y: 1790 };
 const EVENT_INTRO_ENTER: Point = Point { x: 540, y: 1726 };
 const EVOLUTION_OPEN: Point = Point { x: 675, y: 1990 };
 const EVOLUTION_CONFIRM: Point = Point { x: 540, y: 1580 };
+const NEW_WORLD_CONTINUE: Point = Point { x: 540, y: 2000 };
 
 const BATTLES_PER_CYCLE: u32 = 3;
 const BATTLE_TAPS_PER_CHECK: u32 = 3;
@@ -138,6 +139,14 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
         Screen::Evolution => {
             ctx.progress_pending = false;
             Some(EVOLUTION_CONFIRM)
+        }
+        Screen::NewWorld => {
+            ctx.troops = 0;
+            ctx.battles_done = 0;
+            if !matches!(ctx.event, EventStage::Normal) {
+                ctx.event = EventStage::Entered;
+            }
+            Some(NEW_WORLD_CONTINUE)
         }
         Screen::Result => Some(RESULT_CONTINUE),
         Screen::Summary => Some(SUMMARY_CONTINUE),

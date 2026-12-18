@@ -17,6 +17,7 @@ pub enum Screen {
     EventIntro,
     EventExit,
     Evolution,
+    NewWorld,
     Notice,
     Victory,
     EndOfBattle,
@@ -39,6 +40,7 @@ impl Screen {
             Self::EventIntro => "event_intro",
             Self::EventExit => "event_exit",
             Self::Evolution => "evolution",
+            Self::NewWorld => "new_world",
             Self::Notice => "notice",
             Self::Victory => "victory",
             Self::EndOfBattle => "end_of_battle",
@@ -236,6 +238,17 @@ const ANCHORS: &[(Screen, &[u8], Rect, f32)] = &[
         0.97,
     ),
     (
+        Screen::NewWorld,
+        include_bytes!("../templates/new_world.png"),
+        Rect {
+            x: 300,
+            y: 900,
+            width: 400,
+            height: 140,
+        },
+        0.97,
+    ),
+    (
         Screen::Notice,
         include_bytes!("../templates/notice.png"),
         Rect {
@@ -392,6 +405,10 @@ mod tests {
         assert_eq!(
             classify(include_bytes!("../fixtures/world_preview.png")),
             Screen::Evolution
+        );
+        assert_eq!(
+            classify(include_bytes!("../fixtures/new_world.png")),
+            Screen::NewWorld
         );
     }
 }
