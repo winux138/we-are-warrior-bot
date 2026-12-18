@@ -127,10 +127,10 @@ impl Classifier {
                     Screen::Offer,
                     include_bytes!("../templates/offer.png"),
                     Rect {
-                        x: 140,
-                        y: 620,
-                        width: 800,
-                        height: 320,
+                        x: 300,
+                        y: 650,
+                        width: 480,
+                        height: 190,
                     },
                     0.97,
                 )?,
@@ -222,6 +222,10 @@ mod tests {
         );
         assert_eq!(
             classify(include_bytes!("../fixtures/coin_offer.png")),
+            Screen::Offer
+        );
+        assert_eq!(
+            classify(include_bytes!("../fixtures/coin_offer_variant.png")),
             Screen::Offer
         );
         assert_eq!(
