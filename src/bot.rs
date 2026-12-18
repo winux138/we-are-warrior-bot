@@ -31,6 +31,7 @@ const EVENT_INTRO_ENTER: Point = Point { x: 540, y: 1726 };
 const EVOLUTION_OPEN: Point = Point { x: 675, y: 1990 };
 const EVOLUTION_CONFIRM: Point = Point { x: 540, y: 1580 };
 const NEW_WORLD_CONTINUE: Point = Point { x: 540, y: 2000 };
+const STATS_CLOSE: Point = Point { x: 540, y: 1875 };
 
 const BATTLES_PER_CYCLE: u32 = 3;
 const BATTLE_TAPS_PER_CHECK: u32 = 3;
@@ -129,6 +130,7 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             }
             Some(NOTICE_CLOSE)
         }
+        Screen::Stats => Some(STATS_CLOSE),
         Screen::Evolution => {
             ctx.progress_pending = false;
             Some(EVOLUTION_CONFIRM)
@@ -167,11 +169,22 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             } else {
                 let attempt = ctx.upgrade_attempts;
                 ctx.upgrade_attempts += 1;
-                match attempt {
-                    0 => Some(TROOP_BUY_MID),
-                    1 => Some(TROOP_BUY_RIGHT),
-                    _ => Some(UPGRADE_BUY),
-                }
+                let action = match attempt {
+                    0 => match ctx.troops {
+                        0 | 1 => TROOP_BUY_MID,
+                        2 => TROOP_BUY_RIGHT,
+                        _ => UPGRADE_BUY,
+                    },
+                    1 => {
+                        if ctx.troops < 3 {
+                            TROOP_BUY_RIGHT
+                        } else {
+                            UPGRADE_BUY
+                        }
+                    }
+                    _ => UPGRADE_BUY,
+                };
+                Some(action)
             }
         }
         Screen::Home => {
