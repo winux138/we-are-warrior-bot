@@ -13,6 +13,7 @@ const END_OF_BATTLE_CONTINUE: Point = Point { x: 540, y: 1680 };
 const FOOD_TAB: Point = Point { x: 300, y: 2230 };
 const HOME_TAB: Point = Point { x: 530, y: 2230 };
 const UPGRADE_BUY: Point = Point { x: 885, y: 1425 };
+const HEALTH_BUY: Point = Point { x: 885, y: 1605 };
 /// Red close cross on the coin offer popup. Never tap any purchase button there.
 const OFFER_CLOSE: Point = Point { x: 540, y: 1455 };
 const SKILL_ONE: Point = Point { x: 766, y: 1824 };
@@ -57,6 +58,7 @@ struct Context {
     offer_seen: bool,
     event: EventStage,
     troops: u32,
+    health_upgrade: bool,
 }
 
 const fn troop_point(troops: u32) -> Point {
@@ -129,12 +131,14 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             if ctx.offer_seen {
                 ctx.offer_seen = false;
                 ctx.battles_done = 0;
-                if !matches!(ctx.event, EventStage::Normal) {
-                    ctx.event = EventStage::NeedEntry;
-                }
                 Some(HOME_TAB)
             } else {
-                Some(UPGRADE_BUY)
+                ctx.health_upgrade = !ctx.health_upgrade;
+                if ctx.health_upgrade {
+                    Some(HEALTH_BUY)
+                } else {
+                    Some(UPGRADE_BUY)
+                }
             }
         }
         Screen::Home => {
@@ -142,10 +146,10 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
                 ctx.in_battle = false;
                 ctx.battles_done += 1;
             }
-            if ctx.battles_done >= BATTLES_PER_CYCLE {
-                Some(FOOD_TAB)
-            } else if matches!(ctx.event, EventStage::NeedEntry) {
+            if matches!(ctx.event, EventStage::NeedEntry) {
                 Some(SHOP_TAB)
+            } else if ctx.battles_done >= BATTLES_PER_CYCLE {
+                Some(FOOD_TAB)
             } else {
                 Some(HOME_START)
             }
