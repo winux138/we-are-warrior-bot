@@ -255,7 +255,7 @@ mod tests {
             }
         }
 
-        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
+        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(HEALTH_BUY));
         assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
         assert_eq!(next_action(&mut ctx, Screen::Offer), Some(OFFER_CLOSE));
         assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(HOME_TAB));
