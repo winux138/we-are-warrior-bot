@@ -1,6 +1,7 @@
 use crate::adb::{self, AdbError, Point};
 use crate::image::{ImageError, RgbImage};
 use crate::state::{Classifier, Screen, StateError};
+use crate::template::{self, MatchError};
 use std::thread::sleep;
 use std::time::Duration;
 use thiserror::Error;
@@ -42,6 +43,8 @@ pub enum BotError {
     Image(#[from] ImageError),
     #[error("state error: {0}")]
     State(#[from] StateError),
+    #[error("match error: {0}")]
+    Match(#[from] MatchError),
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -196,6 +199,7 @@ pub fn run(
         },
         ..Context::default()
     };
+    let get_button = RgbImage::decode(include_bytes!("../templates/shop_get.png"))?;
     let mut step = 0u32;
     loop {
         if max_steps > 0 && step >= max_steps {
@@ -215,10 +219,18 @@ pub fn run(
             }
             info!(step, "used battle skills");
         }
-        let Some(point) = next_action(&mut ctx, screen) else {
+        let Some(mut point) = next_action(&mut ctx, screen) else {
             warn!(step, screen = screen.as_str(), "unknown screen, stopping");
             return Ok(());
         };
+        if screen == Screen::Shop {
+            if let Some(found) = template::locate(&image, &get_button, None, 0.98)? {
+                point = Point {
+                    x: found.x + 70,
+                    y: found.y + 37,
+                };
+            }
+        }
 
         let taps = if screen == Screen::Battle {
             BATTLE_TAPS_PER_CHECK
