@@ -17,6 +17,8 @@ pub enum ImageError {
     BadFactor,
     #[error("pixel buffer length does not match the image dimensions")]
     BadDimensions,
+    #[error("images have different dimensions")]
+    DimensionMismatch,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -117,6 +119,49 @@ impl RgbImage {
         Self::new(rect.width, rect.height, pixels)
     }
 
+    pub fn changed_bounds(
+        &self,
+        other: &Self,
+        threshold: u8,
+    ) -> std::result::Result<Option<Rect>, ImageError> {
+        if self.width != other.width || self.height != other.height {
+            return Err(ImageError::DimensionMismatch);
+        }
+        let mut bounds: Option<Rect> = None;
+        for y in 0..self.height {
+            for x in 0..self.width {
+                let start = ((y * self.width + x) * 3) as usize;
+                let changed = self.pixels[start..start + 3]
+                    .iter()
+                    .zip(&other.pixels[start..start + 3])
+                    .any(|(&a, &b)| a.abs_diff(b) > threshold);
+                if changed {
+                    bounds = Some(bounds.map_or(
+                        Rect {
+                            x,
+                            y,
+                            width: 1,
+                            height: 1,
+                        },
+                        |b| {
+                            let left = b.x.min(x);
+                            let top = b.y.min(y);
+                            let x_end = (b.x + b.width).max(x + 1);
+                            let y_end = (b.y + b.height).max(y + 1);
+                            Rect {
+                                x: left,
+                                y: top,
+                                width: x_end - left,
+                                height: y_end - top,
+                            }
+                        },
+                    ));
+                }
+            }
+        }
+        Ok(bounds)
+    }
+
     pub fn downscale(&self, factor: u32) -> std::result::Result<Self, ImageError> {
         if factor == 0 {
             return Err(ImageError::BadFactor);
@@ -180,6 +225,20 @@ mod tests {
             RgbImage::new(2, 2, vec![0; 3]),
             Err(ImageError::BadDimensions)
         ));
+
+        let other = RgbImage::new(2, 2, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 99]).unwrap();
+        let bounds = image.changed_bounds(&other, 0).unwrap().unwrap();
+        assert_eq!(
+            bounds,
+            Rect {
+                x: 1,
+                y: 1,
+                width: 1,
+                height: 1,
+            }
+        );
+        let same = image.changed_bounds(&image, 0).unwrap();
+        assert_eq!(same, None);
 
         let small = image.downscale(2).unwrap();
         assert_eq!(small.width, 1);

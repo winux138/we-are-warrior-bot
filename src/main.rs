@@ -43,6 +43,13 @@ enum Command {
         output: PathBuf,
         factor: u32,
     },
+    /// Report the bounding box of changed pixels between two PNG files
+    Diff {
+        a: PathBuf,
+        b: PathBuf,
+        #[arg(long, default_value_t = 8)]
+        threshold: u8,
+    },
     /// Find a template inside a screenshot
     Find {
         screen: PathBuf,
@@ -103,6 +110,21 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
             let small = image.downscale(factor)?;
             std::fs::write(&output, small.encode()?)?;
             info!(path = %output.display(), factor, "scaled");
+        }
+        Command::Diff { a, b, threshold } => {
+            let first = image::RgbImage::decode(&std::fs::read(&a)?)?;
+            let second = image::RgbImage::decode(&std::fs::read(&b)?)?;
+            if let Some(rect) = first.changed_bounds(&second, threshold)? {
+                info!(
+                    x = rect.x,
+                    y = rect.y,
+                    width = rect.width,
+                    height = rect.height,
+                    "changed"
+                );
+            } else {
+                info!("identical");
+            }
         }
         Command::Find {
             screen,
