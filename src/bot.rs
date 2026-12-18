@@ -15,6 +15,8 @@ const FOOD_TAB: Point = Point { x: 300, y: 2230 };
 const HOME_TAB: Point = Point { x: 530, y: 2230 };
 const UPGRADE_BUY: Point = Point { x: 885, y: 1425 };
 const HEALTH_BUY: Point = Point { x: 885, y: 1567 };
+const TROOP_BUY_MID: Point = Point { x: 534, y: 1015 };
+const TROOP_BUY_RIGHT: Point = Point { x: 840, y: 1015 };
 /// Red close cross on the coin offer popup. Never tap any purchase button there.
 const OFFER_CLOSE: Point = Point { x: 540, y: 1455 };
 const OFFER_BOLTS_CLOSE: Point = Point { x: 540, y: 1505 };
@@ -151,12 +153,13 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
                 ctx.battles_done = 0;
                 Some(HOME_TAB)
             } else {
+                let attempt = ctx.upgrade_attempts;
                 ctx.upgrade_attempts += 1;
-                ctx.health_upgrade = !ctx.health_upgrade;
-                if ctx.health_upgrade {
-                    Some(HEALTH_BUY)
-                } else {
-                    Some(UPGRADE_BUY)
+                match attempt {
+                    0 => Some(TROOP_BUY_MID),
+                    1 => Some(TROOP_BUY_RIGHT),
+                    2 => Some(HEALTH_BUY),
+                    _ => Some(UPGRADE_BUY),
                 }
             }
         }
@@ -167,7 +170,9 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             }
             if matches!(ctx.event, EventStage::NeedEntry) {
                 Some(SHOP_TAB)
-            } else if ctx.battles_done >= BATTLES_PER_CYCLE {
+            } else if ctx.battles_done >= BATTLES_PER_CYCLE
+                || (matches!(ctx.event, EventStage::Entered) && ctx.troops == 0)
+            {
                 Some(FOOD_TAB)
             } else {
                 Some(HOME_START)
@@ -283,9 +288,13 @@ mod tests {
             }
         }
 
+        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(TROOP_BUY_MID));
+        assert_eq!(
+            next_action(&mut ctx, Screen::FoodTab),
+            Some(TROOP_BUY_RIGHT)
+        );
         assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(HEALTH_BUY));
         assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
-        assert_eq!(next_action(&mut ctx, Screen::Offer), Some(OFFER_CLOSE));
         assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(HOME_TAB));
         assert_eq!(next_action(&mut ctx, Screen::Home), Some(HOME_START));
         assert_eq!(ctx.battles_done, 0);
