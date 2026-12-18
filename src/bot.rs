@@ -7,7 +7,6 @@ use thiserror::Error;
 use tracing::{info, warn};
 
 const HOME_START: Point = Point { x: 540, y: 1650 };
-const BATTLE_TROOP: Point = Point { x: 855, y: 2030 };
 const RESULT_CONTINUE: Point = Point { x: 540, y: 1500 };
 const SUMMARY_CONTINUE: Point = Point { x: 540, y: 1690 };
 const END_OF_BATTLE_CONTINUE: Point = Point { x: 540, y: 1680 };
@@ -20,6 +19,11 @@ const SKILL_ONE: Point = Point { x: 766, y: 1824 };
 const SKILL_TWO: Point = Point { x: 948, y: 1824 };
 /// Red close cross on the rewarded-ad popup. Never tap any claim button there.
 const AD_CLOSE: Point = Point { x: 540, y: 2070 };
+const NOTICE_CLOSE: Point = Point { x: 540, y: 1815 };
+const SHOP_TAB: Point = Point { x: 930, y: 2230 };
+const SPACE_CHEST_GET: Point = Point { x: 885, y: 1975 };
+const CHEST_BLUE_GET: Point = Point { x: 540, y: 1790 };
+const EVENT_INTRO_ENTER: Point = Point { x: 540, y: 1726 };
 
 const BATTLES_PER_CYCLE: u32 = 3;
 const BATTLE_TAPS_PER_CHECK: u32 = 3;
@@ -38,18 +42,62 @@ pub enum BotError {
     State(#[from] StateError),
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum EventStage {
+    #[default]
+    Normal,
+    NeedEntry,
+    Entered,
+}
+
 #[derive(Debug, Default)]
 struct Context {
     battles_done: u32,
     in_battle: bool,
     offer_seen: bool,
+    event: EventStage,
+    troops: u32,
+}
+
+const fn troop_point(troops: u32) -> Point {
+    match troops {
+        0 | 1 => Point { x: 675, y: 2135 },
+        2 => Point { x: 780, y: 2135 },
+        _ => Point { x: 885, y: 2135 },
+    }
+}
+
+fn slot_has_card(image: &RgbImage, x: u32) -> bool {
+    let mut colored = 0u32;
+    let mut total = 0u32;
+    for y in 680..840 {
+        for px in x..x + 150 {
+            let idx = ((y * image.width() + px) * 3) as usize;
+            let p = &image.pixels()[idx..idx + 3];
+            let max = p[0].max(p[1]).max(p[2]);
+            let min = p[0].min(p[1]).min(p[2]);
+            if max - min > 40 {
+                colored += 1;
+            }
+            total += 1;
+        }
+    }
+    colored * 20 > total
+}
+
+fn count_troop_cards(image: &RgbImage) -> u32 {
+    let count = [140, 440, 745]
+        .into_iter()
+        .filter(|&x| slot_has_card(image, x))
+        .count();
+    u32::try_from(count).unwrap_or(1).clamp(1, 3)
 }
 
 const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
     match screen {
         Screen::Battle => {
             ctx.in_battle = true;
-            Some(BATTLE_TROOP)
+            Some(troop_point(ctx.troops))
         }
         Screen::Unknown => None,
         Screen::Offer => {
@@ -57,13 +105,33 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             Some(OFFER_CLOSE)
         }
         Screen::AdReward => Some(AD_CLOSE),
+        Screen::Shop => Some(SPACE_CHEST_GET),
+        Screen::ChestPopup => Some(CHEST_BLUE_GET),
+        Screen::EventIntro => {
+            ctx.event = EventStage::Entered;
+            Some(EVENT_INTRO_ENTER)
+        }
+        Screen::Notice => {
+            if !matches!(ctx.event, EventStage::Normal) {
+                ctx.event = EventStage::NeedEntry;
+            }
+            Some(NOTICE_CLOSE)
+        }
         Screen::Result => Some(RESULT_CONTINUE),
         Screen::Summary => Some(SUMMARY_CONTINUE),
-        Screen::Victory | Screen::EndOfBattle => Some(END_OF_BATTLE_CONTINUE),
+        Screen::Victory | Screen::EndOfBattle => {
+            if !matches!(ctx.event, EventStage::Normal) {
+                ctx.event = EventStage::NeedEntry;
+            }
+            Some(END_OF_BATTLE_CONTINUE)
+        }
         Screen::FoodTab => {
             if ctx.offer_seen {
                 ctx.offer_seen = false;
                 ctx.battles_done = 0;
+                if !matches!(ctx.event, EventStage::Normal) {
+                    ctx.event = EventStage::NeedEntry;
+                }
                 Some(HOME_TAB)
             } else {
                 Some(UPGRADE_BUY)
@@ -76,6 +144,8 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             }
             if ctx.battles_done >= BATTLES_PER_CYCLE {
                 Some(FOOD_TAB)
+            } else if matches!(ctx.event, EventStage::NeedEntry) {
+                Some(SHOP_TAB)
             } else {
                 Some(HOME_START)
             }
@@ -83,21 +153,33 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
     }
 }
 
-fn observe(classifier: &Classifier) -> std::result::Result<Screen, BotError> {
+fn observe(classifier: &Classifier) -> std::result::Result<(Screen, RgbImage), BotError> {
     for attempt in 0..UNKNOWN_RETRIES {
         let png = adb::screenshot()?;
         let image = RgbImage::decode(&png)?;
         let screen = classifier.classify(&image)?;
         if screen != Screen::Unknown || attempt + 1 == UNKNOWN_RETRIES {
-            return Ok(screen);
+            return Ok((screen, image));
         }
         sleep(UNKNOWN_PAUSE);
     }
-    Ok(Screen::Unknown)
+    let image = RgbImage::decode(&adb::screenshot()?)?;
+    Ok((Screen::Unknown, image))
 }
 
-pub fn run(classifier: &Classifier, max_steps: u32) -> std::result::Result<(), BotError> {
-    let mut ctx = Context::default();
+pub fn run(
+    classifier: &Classifier,
+    max_steps: u32,
+    event: bool,
+) -> std::result::Result<(), BotError> {
+    let mut ctx = Context {
+        event: if event {
+            EventStage::NeedEntry
+        } else {
+            EventStage::Normal
+        },
+        ..Context::default()
+    };
     let mut step = 0u32;
     loop {
         if max_steps > 0 && step >= max_steps {
@@ -105,7 +187,11 @@ pub fn run(classifier: &Classifier, max_steps: u32) -> std::result::Result<(), B
         }
         step += 1;
 
-        let screen = observe(classifier)?;
+        let (screen, image) = observe(classifier)?;
+        if screen == Screen::FoodTab {
+            ctx.troops = count_troop_cards(&image);
+            info!(step, troops = ctx.troops, "counted troop cards");
+        }
         if screen == Screen::Battle && !ctx.in_battle {
             for point in [SKILL_ONE, SKILL_TWO] {
                 adb::tap(point)?;
@@ -149,7 +235,10 @@ mod tests {
         let mut ctx = Context::default();
         assert_eq!(next_action(&mut ctx, Screen::Home), Some(HOME_START));
         for battle in 1..=BATTLES_PER_CYCLE {
-            assert_eq!(next_action(&mut ctx, Screen::Battle), Some(BATTLE_TROOP));
+            assert_eq!(
+                next_action(&mut ctx, Screen::Battle),
+                Some(troop_point(ctx.troops))
+            );
             assert_eq!(
                 next_action(&mut ctx, Screen::EndOfBattle),
                 Some(END_OF_BATTLE_CONTINUE)
@@ -168,6 +257,42 @@ mod tests {
         assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(HOME_TAB));
         assert_eq!(next_action(&mut ctx, Screen::Home), Some(HOME_START));
         assert_eq!(ctx.battles_done, 0);
+    }
+
+    #[test]
+    fn enters_event_world_before_first_battle() {
+        let mut ctx = Context {
+            event: EventStage::NeedEntry,
+            troops: 1,
+            ..Context::default()
+        };
+        assert_eq!(next_action(&mut ctx, Screen::Home), Some(SHOP_TAB));
+        assert_eq!(next_action(&mut ctx, Screen::Shop), Some(SPACE_CHEST_GET));
+        assert_eq!(
+            next_action(&mut ctx, Screen::ChestPopup),
+            Some(CHEST_BLUE_GET)
+        );
+        assert_eq!(
+            next_action(&mut ctx, Screen::EventIntro),
+            Some(EVENT_INTRO_ENTER)
+        );
+        assert_eq!(ctx.event, EventStage::Entered);
+        assert_eq!(next_action(&mut ctx, Screen::Home), Some(HOME_START));
+        assert_eq!(next_action(&mut ctx, Screen::Battle), Some(troop_point(1)));
+        assert_eq!(
+            next_action(&mut ctx, Screen::EndOfBattle),
+            Some(END_OF_BATTLE_CONTINUE)
+        );
+        assert_eq!(ctx.event, EventStage::NeedEntry);
+        assert_eq!(next_action(&mut ctx, Screen::Notice), Some(NOTICE_CLOSE));
+    }
+
+    #[test]
+    fn counts_troop_cards_per_world() {
+        let old = RgbImage::decode(include_bytes!("../fixtures/food_tab.png")).unwrap();
+        let event = RgbImage::decode(include_bytes!("../fixtures/food_tab_event.png")).unwrap();
+        assert_eq!(count_troop_cards(&old), 3);
+        assert_eq!(count_troop_cards(&event), 1);
     }
 
     #[test]

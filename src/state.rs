@@ -11,6 +11,10 @@ pub enum Screen {
     FoodTab,
     Offer,
     AdReward,
+    Shop,
+    ChestPopup,
+    EventIntro,
+    Notice,
     Victory,
     EndOfBattle,
     Unknown,
@@ -26,6 +30,10 @@ impl Screen {
             Self::FoodTab => "food_tab",
             Self::Offer => "offer",
             Self::AdReward => "ad_reward",
+            Self::Shop => "shop",
+            Self::ChestPopup => "chest_popup",
+            Self::EventIntro => "event_intro",
+            Self::Notice => "notice",
             Self::Victory => "victory",
             Self::EndOfBattle => "end_of_battle",
             Self::Unknown => "unknown",
@@ -145,6 +153,61 @@ const ANCHORS: &[(Screen, &[u8], Rect, f32)] = &[
         0.97,
     ),
     (
+        Screen::Shop,
+        include_bytes!("../templates/shop.png"),
+        Rect {
+            x: 400,
+            y: 100,
+            width: 420,
+            height: 160,
+        },
+        0.97,
+    ),
+    (
+        Screen::ChestPopup,
+        include_bytes!("../templates/chest_popup.png"),
+        Rect {
+            x: 340,
+            y: 1680,
+            width: 400,
+            height: 260,
+        },
+        0.97,
+    ),
+    (
+        Screen::EventIntro,
+        include_bytes!("../templates/event_intro.png"),
+        Rect {
+            x: 380,
+            y: 1630,
+            width: 320,
+            height: 190,
+        },
+        0.97,
+    ),
+    (
+        Screen::Battle,
+        include_bytes!("../templates/event_battle.png"),
+        Rect {
+            x: 540,
+            y: 1960,
+            width: 300,
+            height: 360,
+        },
+        0.97,
+    ),
+    (
+        Screen::Notice,
+        include_bytes!("../templates/notice.png"),
+        Rect {
+            x: 400,
+            y: 810,
+            width: 300,
+            height: 150,
+        },
+        0.97,
+    ),
+    (
         Screen::Victory,
         include_bytes!("../templates/victory.png"),
         Rect {
@@ -254,6 +317,26 @@ mod tests {
         assert_eq!(
             classify(include_bytes!("../fixtures/ad_reward.png")),
             Screen::AdReward
+        );
+        assert_eq!(
+            classify(include_bytes!("../fixtures/shop.png")),
+            Screen::Shop
+        );
+        assert_eq!(
+            classify(include_bytes!("../fixtures/chest_popup.png")),
+            Screen::ChestPopup
+        );
+        assert_eq!(
+            classify(include_bytes!("../fixtures/event_intro.png")),
+            Screen::EventIntro
+        );
+        assert_eq!(
+            classify(include_bytes!("../fixtures/event_battle.png")),
+            Screen::Battle
+        );
+        assert_eq!(
+            classify(include_bytes!("../fixtures/notice.png")),
+            Screen::Notice
         );
     }
 }

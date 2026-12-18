@@ -52,6 +52,9 @@ enum Command {
         /// Maximum number of state machine steps (0 = unlimited)
         #[arg(long, default_value_t = 0)]
         steps: u32,
+        /// Re-enter the event world via the shop before each battle cycle
+        #[arg(long)]
+        event: bool,
     },
     /// Report the bounding box of changed pixels between two PNG files
     Diff {
@@ -95,7 +98,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
             factor,
         } => scale(&input, &output, factor),
         Command::State { file } => show_state(file.as_deref()),
-        Command::Run { steps } => run(steps),
+        Command::Run { steps, event } => run(steps, event),
         Command::Diff { a, b, threshold } => diff(&a, &b, threshold),
         Command::Find {
             screen,
@@ -172,9 +175,9 @@ fn show_state(file: Option<&Path>) -> std::result::Result<(), Box<dyn std::error
     Ok(())
 }
 
-fn run(steps: u32) -> std::result::Result<(), Box<dyn std::error::Error>> {
+fn run(steps: u32, event: bool) -> std::result::Result<(), Box<dyn std::error::Error>> {
     let classifier = state::Classifier::load()?;
-    bot::run(&classifier, steps)?;
+    bot::run(&classifier, steps, event)?;
     Ok(())
 }
 
