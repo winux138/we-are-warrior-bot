@@ -1,4 +1,5 @@
 mod adb;
+mod image;
 
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
@@ -26,6 +27,21 @@ enum Command {
     },
     /// Tap a point on the phone screen
     Tap { x: u32, y: u32 },
+    /// Copy a rectangle from a PNG file
+    Crop {
+        input: PathBuf,
+        output: PathBuf,
+        x: u32,
+        y: u32,
+        width: u32,
+        height: u32,
+    },
+    /// Shrink a PNG file by an integer factor
+    Scale {
+        input: PathBuf,
+        output: PathBuf,
+        factor: u32,
+    },
 }
 
 fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
@@ -48,6 +64,36 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
             let started = Instant::now();
             adb::tap(adb::Point { x, y })?;
             info!(x, y, ms = started.elapsed().as_millis(), "tapped");
+        }
+        Command::Crop {
+            input,
+            output,
+            x,
+            y,
+            width,
+            height,
+        } => {
+            let source = std::fs::read(&input)?;
+            let image = image::RgbImage::decode(&source)?;
+            let cropped = image.crop(image::Rect {
+                x,
+                y,
+                width,
+                height,
+            })?;
+            std::fs::write(&output, cropped.encode()?)?;
+            info!(path = %output.display(), width, height, "cropped");
+        }
+        Command::Scale {
+            input,
+            output,
+            factor,
+        } => {
+            let source = std::fs::read(&input)?;
+            let image = image::RgbImage::decode(&source)?;
+            let small = image.downscale(factor)?;
+            std::fs::write(&output, small.encode()?)?;
+            info!(path = %output.display(), factor, "scaled");
         }
     }
     Ok(())
