@@ -16,6 +16,8 @@ const HOME_TAB: Point = Point { x: 530, y: 2230 };
 const UPGRADE_BUY: Point = Point { x: 885, y: 1425 };
 /// Red close cross on the coin offer popup. Never tap any purchase button there.
 const OFFER_CLOSE: Point = Point { x: 540, y: 1455 };
+const SKILL_ONE: Point = Point { x: 766, y: 1824 };
+const SKILL_TWO: Point = Point { x: 948, y: 1824 };
 
 const BATTLES_PER_CYCLE: u32 = 3;
 const BATTLE_TAPS_PER_CHECK: u32 = 3;
@@ -101,6 +103,13 @@ pub fn run(classifier: &Classifier, max_steps: u32) -> std::result::Result<(), B
         step += 1;
 
         let screen = observe(classifier)?;
+        if screen == Screen::Battle && !ctx.in_battle {
+            for point in [SKILL_ONE, SKILL_TWO] {
+                adb::tap(point)?;
+                sleep(TAP_PAUSE);
+            }
+            info!(step, "used battle skills");
+        }
         let Some(point) = next_action(&mut ctx, screen) else {
             warn!(step, screen = screen.as_str(), "unknown screen, stopping");
             return Ok(());
