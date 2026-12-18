@@ -49,8 +49,8 @@ enum Command {
     State { file: Option<PathBuf> },
     /// Play the battle loop on the phone
     Run {
-        /// Maximum number of state machine steps
-        #[arg(long, default_value_t = 1000)]
+        /// Maximum number of state machine steps (0 = unlimited)
+        #[arg(long, default_value_t = 0)]
         steps: u32,
     },
     /// Report the bounding box of changed pixels between two PNG files

@@ -38,7 +38,7 @@ pub enum BotError {
 struct Context {
     battles_done: u32,
     in_battle: bool,
-    upgrade_tapped: bool,
+    offer_seen: bool,
 }
 
 const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
@@ -48,17 +48,19 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             Some(BATTLE_TROOP)
         }
         Screen::Unknown => None,
-        Screen::Offer => Some(OFFER_CLOSE),
+        Screen::Offer => {
+            ctx.offer_seen = true;
+            Some(OFFER_CLOSE)
+        }
         Screen::Result => Some(RESULT_CONTINUE),
         Screen::Summary => Some(SUMMARY_CONTINUE),
-        Screen::EndOfBattle => Some(END_OF_BATTLE_CONTINUE),
+        Screen::Victory | Screen::EndOfBattle => Some(END_OF_BATTLE_CONTINUE),
         Screen::FoodTab => {
-            if ctx.upgrade_tapped {
-                ctx.upgrade_tapped = false;
+            if ctx.offer_seen {
+                ctx.offer_seen = false;
                 ctx.battles_done = 0;
                 Some(HOME_TAB)
             } else {
-                ctx.upgrade_tapped = true;
                 Some(UPGRADE_BUY)
             }
         }
@@ -91,7 +93,13 @@ fn observe(classifier: &Classifier) -> std::result::Result<Screen, BotError> {
 
 pub fn run(classifier: &Classifier, max_steps: u32) -> std::result::Result<(), BotError> {
     let mut ctx = Context::default();
-    for step in 1..=max_steps {
+    let mut step = 0u32;
+    loop {
+        if max_steps > 0 && step >= max_steps {
+            return Ok(());
+        }
+        step += 1;
+
         let screen = observe(classifier)?;
         let Some(point) = next_action(&mut ctx, screen) else {
             warn!(step, screen = screen.as_str(), "unknown screen, stopping");
@@ -117,7 +125,6 @@ pub fn run(classifier: &Classifier, max_steps: u32) -> std::result::Result<(), B
         );
         sleep(SCREEN_PAUSE);
     }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -126,7 +133,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn plays_three_battles_then_tries_the_upgrade() {
+    fn plays_three_battles_then_upgrades_until_offer() {
         let mut ctx = Context::default();
         assert_eq!(next_action(&mut ctx, Screen::Home), Some(HOME_START));
         for battle in 1..=BATTLES_PER_CYCLE {
@@ -143,6 +150,7 @@ mod tests {
             }
         }
 
+        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
         assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
         assert_eq!(next_action(&mut ctx, Screen::Offer), Some(OFFER_CLOSE));
         assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(HOME_TAB));
