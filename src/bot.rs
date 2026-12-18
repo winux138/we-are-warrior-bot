@@ -63,7 +63,6 @@ enum EventStage {
 struct Context {
     battles_done: u32,
     in_battle: bool,
-    offer_seen: bool,
     event: EventStage,
     troops: u32,
     upgrade_attempts: u32,
@@ -111,14 +110,8 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             Some(troop_point(ctx.troops))
         }
         Screen::Unknown => None,
-        Screen::Offer => {
-            ctx.offer_seen = true;
-            Some(OFFER_CLOSE)
-        }
-        Screen::OfferBolts => {
-            ctx.offer_seen = true;
-            Some(OFFER_BOLTS_CLOSE)
-        }
+        Screen::Offer => Some(OFFER_CLOSE),
+        Screen::OfferBolts => Some(OFFER_BOLTS_CLOSE),
         Screen::AdReward => Some(AD_CLOSE),
         Screen::Shop => Some(SPACE_CHEST_GET),
         Screen::ChestPopup => Some(CHEST_BLUE_GET),
@@ -167,11 +160,6 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             if ctx.progress_pending {
                 ctx.upgrade_attempts = 0;
                 Some(EVOLUTION_OPEN)
-            } else if ctx.offer_seen {
-                ctx.offer_seen = false;
-                ctx.upgrade_attempts = 0;
-                ctx.battles_done = 0;
-                Some(HOME_TAB)
             } else if ctx.upgrade_attempts >= 6 {
                 ctx.upgrade_attempts = 0;
                 ctx.battles_done = 0;
