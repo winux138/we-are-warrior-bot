@@ -16,6 +16,7 @@ const UPGRADE_BUY: Point = Point { x: 885, y: 1425 };
 const HEALTH_BUY: Point = Point { x: 885, y: 1567 };
 /// Red close cross on the coin offer popup. Never tap any purchase button there.
 const OFFER_CLOSE: Point = Point { x: 540, y: 1455 };
+const OFFER_BOLTS_CLOSE: Point = Point { x: 540, y: 1505 };
 const SKILL_ONE: Point = Point { x: 766, y: 1824 };
 const SKILL_TWO: Point = Point { x: 948, y: 1824 };
 /// Red close cross on the rewarded-ad popup. Never tap any claim button there.
@@ -106,6 +107,10 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
         Screen::Offer => {
             ctx.offer_seen = true;
             Some(OFFER_CLOSE)
+        }
+        Screen::OfferBolts => {
+            ctx.offer_seen = true;
+            Some(OFFER_BOLTS_CLOSE)
         }
         Screen::AdReward => Some(AD_CLOSE),
         Screen::Shop => Some(SPACE_CHEST_GET),

@@ -10,6 +10,7 @@ pub enum Screen {
     Summary,
     FoodTab,
     Offer,
+    OfferBolts,
     AdReward,
     Shop,
     ChestPopup,
@@ -29,6 +30,7 @@ impl Screen {
             Self::Summary => "summary",
             Self::FoodTab => "food_tab",
             Self::Offer => "offer",
+            Self::OfferBolts => "offer_bolts",
             Self::AdReward => "ad_reward",
             Self::Shop => "shop",
             Self::ChestPopup => "chest_popup",
@@ -133,6 +135,17 @@ const ANCHORS: &[(Screen, &[u8], Rect, f32)] = &[
     (
         Screen::Offer,
         include_bytes!("../templates/offer.png"),
+        Rect {
+            x: 300,
+            y: 650,
+            width: 480,
+            height: 190,
+        },
+        0.97,
+    ),
+    (
+        Screen::OfferBolts,
+        include_bytes!("../templates/offer_bolts.png"),
         Rect {
             x: 300,
             y: 650,
@@ -309,6 +322,10 @@ mod tests {
         assert_eq!(
             classify(include_bytes!("../fixtures/coin_offer_variant.png")),
             Screen::Offer
+        );
+        assert_eq!(
+            classify(include_bytes!("../fixtures/offer_bolts.png")),
+            Screen::OfferBolts
         );
         assert_eq!(
             classify(include_bytes!("../fixtures/victory.png")),
