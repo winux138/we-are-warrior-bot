@@ -39,7 +39,7 @@ const UNKNOWN_RETRIES: u32 = 5;
 const TAP_PAUSE: Duration = Duration::from_millis(150);
 const SCREEN_PAUSE: Duration = Duration::from_millis(600);
 const UNKNOWN_PAUSE: Duration = Duration::from_millis(400);
-const ZOMBIE_DELAY_CHECKS: u32 = 4;
+const ZOMBIE_DELAY_CHECKS: u32 = 9;
 
 #[derive(Debug, Error)]
 pub enum BotError {
