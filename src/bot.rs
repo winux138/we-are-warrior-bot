@@ -134,7 +134,7 @@ fn slot_has_card(image: &RgbImage, x: u32) -> bool {
             total += 1;
         }
     }
-    colored * 20 > total
+    colored * 10 > total
 }
 
 fn count_troop_cards(image: &RgbImage) -> u32 {
@@ -452,8 +452,11 @@ mod tests {
     fn counts_troop_cards_per_world() {
         let old = RgbImage::decode(include_bytes!("../fixtures/food_tab.png")).unwrap();
         let event = RgbImage::decode(include_bytes!("../fixtures/food_tab_event.png")).unwrap();
+        let main_one =
+            RgbImage::decode(include_bytes!("../fixtures/food_tab_main_one.png")).unwrap();
         assert_eq!(count_troop_cards(&old), 3);
         assert_eq!(count_troop_cards(&event), 1);
+        assert_eq!(count_troop_cards(&main_one), 1);
     }
 
     #[test]
