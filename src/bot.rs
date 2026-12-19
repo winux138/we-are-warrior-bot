@@ -51,12 +51,19 @@ pub enum BotError {
     Match(#[from] MatchError),
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum EventState {
+    #[default]
+    Normal,
+    Outside,
+    Inside,
+}
+
 #[derive(Debug, Default)]
 struct Context {
     battles_done: u32,
     in_battle: bool,
-    event_mode: bool,
-    in_event_world: bool,
+    event: EventState,
     troops: u32,
     upgrade_attempts: u32,
     check_evolution: bool,
@@ -139,7 +146,7 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
         Screen::Result => Some(RESULT_CONTINUE),
         Screen::Summary => Some(SUMMARY_CONTINUE),
         Screen::Victory => {
-            if ctx.event_mode {
+            if !matches!(ctx.event, EventState::Normal) {
                 ctx.check_evolution = true;
             }
             Some(END_OF_BATTLE_CONTINUE)
@@ -177,11 +184,11 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
                 ctx.in_battle = false;
                 ctx.battles_done += 1;
             }
-            if ctx.event_mode && !ctx.in_event_world {
+            if matches!(ctx.event, EventState::Outside) {
                 Some(SHOP_TAB)
             } else if ctx.check_evolution
                 || ctx.battles_done >= BATTLES_PER_CYCLE
-                || (ctx.event_mode && ctx.in_event_world && ctx.troops == 0)
+                || (matches!(ctx.event, EventState::Inside) && ctx.troops == 0)
             {
                 Some(FOOD_TAB)
             } else {
@@ -211,7 +218,11 @@ pub fn run(
     event: bool,
 ) -> std::result::Result<(), BotError> {
     let mut ctx = Context {
-        event_mode: event,
+        event: if event {
+            EventState::Outside
+        } else {
+            EventState::Normal
+        },
         ..Context::default()
     };
     let get_button = RgbImage::decode(include_bytes!("../templates/shop_get.png"))?;
@@ -223,7 +234,13 @@ pub fn run(
         step += 1;
 
         let (screen, image) = observe(classifier)?;
-        ctx.in_event_world = in_event_world(&image);
+        if !matches!(ctx.event, EventState::Normal) {
+            ctx.event = if in_event_world(&image) {
+                EventState::Inside
+            } else {
+                EventState::Outside
+            };
+        }
         if screen == Screen::FoodTab {
             ctx.troops = count_troop_cards(&image);
             info!(step, troops = ctx.troops, "counted troop cards");
@@ -312,7 +329,7 @@ mod tests {
     #[test]
     fn enters_event_world_when_red_marker_is_absent() {
         let mut ctx = Context {
-            event_mode: true,
+            event: EventState::Outside,
             troops: 1,
             ..Context::default()
         };
@@ -326,7 +343,7 @@ mod tests {
             next_action(&mut ctx, Screen::EventIntro),
             Some(EVENT_INTRO_ENTER)
         );
-        ctx.in_event_world = true;
+        ctx.event = EventState::Inside;
         assert_eq!(next_action(&mut ctx, Screen::Home), Some(HOME_START));
         assert_eq!(next_action(&mut ctx, Screen::Battle), Some(troop_point(1)));
         assert_eq!(next_action(&mut ctx, Screen::Notice), Some(NOTICE_CLOSE));
@@ -355,8 +372,7 @@ mod tests {
     #[test]
     fn checks_tab_two_for_evolution_after_victory() {
         let mut ctx = Context {
-            event_mode: true,
-            in_event_world: true,
+            event: EventState::Inside,
             troops: 1,
             ..Context::default()
         };
