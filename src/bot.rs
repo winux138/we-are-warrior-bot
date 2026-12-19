@@ -37,7 +37,7 @@ const REWARD_CONTINUE: Point = Point { x: 540, y: 1200 };
 
 const STAGES: u32 = 6;
 const BATTLE_TAPS_PER_CHECK: u32 = 3;
-const UNKNOWN_RETRIES: u32 = 5;
+const UNKNOWN_RETRIES: u32 = 15;
 const TAP_PAUSE: Duration = Duration::from_millis(150);
 const SCREEN_PAUSE: Duration = Duration::from_millis(600);
 const UNKNOWN_PAUSE: Duration = Duration::from_millis(400);

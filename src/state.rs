@@ -245,17 +245,6 @@ const ANCHORS: &[(Screen, &[u8], Rect, f32)] = &[
     ),
     (
         Screen::NewWorld,
-        include_bytes!("../templates/new_world.png"),
-        Rect {
-            x: 300,
-            y: 900,
-            width: 400,
-            height: 140,
-        },
-        0.97,
-    ),
-    (
-        Screen::NewWorld,
         include_bytes!("../templates/new_world_button.png"),
         Rect {
             x: 250,
@@ -263,7 +252,7 @@ const ANCHORS: &[(Screen, &[u8], Rect, f32)] = &[
             width: 620,
             height: 270,
         },
-        0.97,
+        0.90,
     ),
     (
         Screen::Stats,
