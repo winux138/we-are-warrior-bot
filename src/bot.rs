@@ -59,6 +59,7 @@ struct Context {
     in_event_world: bool,
     troops: u32,
     upgrade_attempts: u32,
+    check_evolution: bool,
 }
 
 const fn troop_point(troops: u32) -> Point {
@@ -126,7 +127,10 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
         Screen::EventIntro | Screen::EventExit => Some(EVENT_INTRO_ENTER),
         Screen::Notice => Some(NOTICE_CLOSE),
         Screen::Stats => Some(STATS_CLOSE),
-        Screen::Evolution => Some(EVOLUTION_CONFIRM),
+        Screen::Evolution => {
+            ctx.check_evolution = false;
+            Some(EVOLUTION_CONFIRM)
+        }
         Screen::NewWorld => {
             ctx.troops = 0;
             ctx.battles_done = 0;
@@ -134,8 +138,15 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
         }
         Screen::Result => Some(RESULT_CONTINUE),
         Screen::Summary => Some(SUMMARY_CONTINUE),
-        Screen::Victory | Screen::EndOfBattle => Some(END_OF_BATTLE_CONTINUE),
+        Screen::Victory => {
+            if ctx.event_mode {
+                ctx.check_evolution = true;
+            }
+            Some(END_OF_BATTLE_CONTINUE)
+        }
+        Screen::EndOfBattle => Some(END_OF_BATTLE_CONTINUE),
         Screen::FoodTab => {
+            ctx.check_evolution = false;
             if ctx.upgrade_attempts >= 6 {
                 ctx.upgrade_attempts = 0;
                 ctx.battles_done = 0;
@@ -168,7 +179,8 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             }
             if ctx.event_mode && !ctx.in_event_world {
                 Some(SHOP_TAB)
-            } else if ctx.battles_done >= BATTLES_PER_CYCLE
+            } else if ctx.check_evolution
+                || ctx.battles_done >= BATTLES_PER_CYCLE
                 || (ctx.event_mode && ctx.in_event_world && ctx.troops == 0)
             {
                 Some(FOOD_TAB)
@@ -338,6 +350,27 @@ mod tests {
         assert!(in_event_world(&event_up));
         assert!(!in_event_world(&home));
         assert!(!in_event_world(&old_up));
+    }
+
+    #[test]
+    fn checks_tab_two_for_evolution_after_victory() {
+        let mut ctx = Context {
+            event_mode: true,
+            in_event_world: true,
+            troops: 1,
+            ..Context::default()
+        };
+        assert_eq!(
+            next_action(&mut ctx, Screen::Victory),
+            Some(END_OF_BATTLE_CONTINUE)
+        );
+        assert!(ctx.check_evolution);
+        assert_eq!(next_action(&mut ctx, Screen::Home), Some(FOOD_TAB));
+        assert_eq!(
+            next_action(&mut ctx, Screen::Evolution),
+            Some(EVOLUTION_CONFIRM)
+        );
+        assert!(!ctx.check_evolution);
     }
 
     #[test]
