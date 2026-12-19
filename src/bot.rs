@@ -126,9 +126,11 @@ fn slot_has_card(image: &RgbImage, x: u32) -> bool {
     for y in 680..840 {
         for px in x..x + 150 {
             let idx = ((y * image.width() + px) * 3) as usize;
-            let p = &image.pixels()[idx..idx + 3];
-            let (r, g, b) = (i32::from(p[0]), i32::from(p[1]), i32::from(p[2]));
-            if b > 100 && b > r + 30 && b > g + 10 {
+            let pixel = &image.pixels()[idx..idx + 3];
+            let red = i32::from(pixel[0]);
+            let green = i32::from(pixel[1]);
+            let channel_blue = i32::from(pixel[2]);
+            if channel_blue > 100 && channel_blue > red + 30 && channel_blue > green + 10 {
                 blue += 1;
             }
             total += 1;
