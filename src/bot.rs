@@ -121,21 +121,20 @@ const fn advance_upgrade_phase_after_offer(ctx: &mut Context) {
 }
 
 fn slot_has_card(image: &RgbImage, x: u32) -> bool {
-    let mut colored = 0u32;
+    let mut blue = 0u32;
     let mut total = 0u32;
     for y in 680..840 {
         for px in x..x + 150 {
             let idx = ((y * image.width() + px) * 3) as usize;
             let p = &image.pixels()[idx..idx + 3];
-            let max = p[0].max(p[1]).max(p[2]);
-            let min = p[0].min(p[1]).min(p[2]);
-            if max - min > 40 {
-                colored += 1;
+            let (r, g, b) = (i32::from(p[0]), i32::from(p[1]), i32::from(p[2]));
+            if b > 100 && b > r + 30 && b > g + 10 {
+                blue += 1;
             }
             total += 1;
         }
     }
-    colored * 10 > total
+    blue * 10 > total
 }
 
 fn count_troop_cards(image: &RgbImage) -> u32 {
@@ -459,9 +458,12 @@ mod tests {
         let event = RgbImage::decode(include_bytes!("../fixtures/food_tab_event.png")).unwrap();
         let main_one =
             RgbImage::decode(include_bytes!("../fixtures/food_tab_main_one.png")).unwrap();
+        let main_new =
+            RgbImage::decode(include_bytes!("../fixtures/food_tab_main_new.png")).unwrap();
         assert_eq!(count_troop_cards(&old), 3);
         assert_eq!(count_troop_cards(&event), 1);
         assert_eq!(count_troop_cards(&main_one), 1);
+        assert_eq!(count_troop_cards(&main_new), 1);
     }
 
     #[test]
