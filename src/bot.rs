@@ -32,6 +32,7 @@ const EVENT_INTRO_ENTER: Point = Point { x: 540, y: 1726 };
 const EVOLUTION_CONFIRM: Point = Point { x: 540, y: 1580 };
 const NEW_WORLD_CONTINUE: Point = Point { x: 540, y: 2000 };
 const STATS_CLOSE: Point = Point { x: 540, y: 1875 };
+const CONNECT_CLOSE: Point = Point { x: 540, y: 1880 };
 const REWARD_CONTINUE: Point = Point { x: 540, y: 1200 };
 
 const STAGES: u32 = 6;
@@ -181,6 +182,7 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
         Screen::EventIntro | Screen::EventExit => Some(EVENT_INTRO_ENTER),
         Screen::Notice => Some(NOTICE_CLOSE),
         Screen::Stats => Some(STATS_CLOSE),
+        Screen::ConnectAccount => Some(CONNECT_CLOSE),
         Screen::ChestReward => Some(REWARD_CONTINUE),
         Screen::Evolution => {
             ctx.check_evolution = false;

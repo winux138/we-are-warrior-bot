@@ -20,6 +20,7 @@ pub enum Screen {
     NewWorld,
     Stats,
     ChestReward,
+    ConnectAccount,
     Notice,
     Victory,
     EndOfBattle,
@@ -45,6 +46,7 @@ impl Screen {
             Self::NewWorld => "new_world",
             Self::Stats => "stats",
             Self::ChestReward => "chest_reward",
+            Self::ConnectAccount => "connect_account",
             Self::Notice => "notice",
             Self::Victory => "victory",
             Self::EndOfBattle => "end_of_battle",
@@ -286,6 +288,17 @@ const ANCHORS: &[(Screen, &[u8], Rect, f32)] = &[
         0.97,
     ),
     (
+        Screen::ConnectAccount,
+        include_bytes!("../templates/connect_account.png"),
+        Rect {
+            x: 250,
+            y: 720,
+            width: 620,
+            height: 160,
+        },
+        0.97,
+    ),
+    (
         Screen::Notice,
         include_bytes!("../templates/notice.png"),
         Rect {
@@ -452,6 +465,10 @@ mod tests {
         (
             include_bytes!("../fixtures/stage_progress_variant.png"),
             Screen::Battle,
+        ),
+        (
+            include_bytes!("../fixtures/connect_account.png"),
+            Screen::ConnectAccount,
         ),
     ];
 
