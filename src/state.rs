@@ -266,6 +266,17 @@ const ANCHORS: &[(Screen, &[u8], Rect, f32)] = &[
         0.97,
     ),
     (
+        Screen::NewWorld,
+        include_bytes!("../templates/new_world_button.png"),
+        Rect {
+            x: 250,
+            y: 1880,
+            width: 620,
+            height: 270,
+        },
+        0.97,
+    ),
+    (
         Screen::Stats,
         include_bytes!("../templates/stats_popup.png"),
         Rect {
@@ -435,6 +446,10 @@ mod tests {
         (
             include_bytes!("../fixtures/stage_progress.png"),
             Screen::StageProgress,
+        ),
+        (
+            include_bytes!("../fixtures/new_world_main.png"),
+            Screen::NewWorld,
         ),
     ];
 
