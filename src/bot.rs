@@ -19,8 +19,9 @@ const TROOP_BUY_RIGHT: Point = Point { x: 840, y: 1015 };
 /// Red close cross on the coin offer popup. Never tap any purchase button there.
 const OFFER_CLOSE: Point = Point { x: 540, y: 1455 };
 const OFFER_BOLTS_CLOSE: Point = Point { x: 540, y: 1505 };
-const SKILL_ONE: Point = Point { x: 766, y: 1824 };
-const SKILL_TWO: Point = Point { x: 948, y: 1824 };
+const SKILL_LEFT: Point = Point { x: 562, y: 1816 };
+const SKILL_ZOMBIE: Point = Point { x: 751, y: 1816 };
+const SKILL_RIGHT: Point = Point { x: 940, y: 1816 };
 /// Red close cross on the rewarded-ad popup. Never tap any claim button there.
 const AD_CLOSE: Point = Point { x: 540, y: 2070 };
 const NOTICE_CLOSE: Point = Point { x: 540, y: 1815 };
@@ -38,6 +39,7 @@ const UNKNOWN_RETRIES: u32 = 5;
 const TAP_PAUSE: Duration = Duration::from_millis(150);
 const SCREEN_PAUSE: Duration = Duration::from_millis(600);
 const UNKNOWN_PAUSE: Duration = Duration::from_millis(400);
+const ZOMBIE_DELAY_CHECKS: u32 = 4;
 
 #[derive(Debug, Error)]
 pub enum BotError {
@@ -67,6 +69,8 @@ struct Context {
     troops: u32,
     upgrade_attempts: u32,
     check_evolution: bool,
+    battle_checks: u32,
+    zombies_used: bool,
 }
 
 const fn troop_point(troops: u32) -> Point {
@@ -222,6 +226,34 @@ fn observe(classifier: &Classifier) -> std::result::Result<(Screen, RgbImage), B
     Ok((Screen::Unknown, image))
 }
 
+fn use_battle_skills(
+    ctx: &mut Context,
+    screen: Screen,
+    step: u32,
+) -> std::result::Result<(), BotError> {
+    if screen != Screen::Battle {
+        return Ok(());
+    }
+    if !ctx.in_battle {
+        for point in [SKILL_LEFT, SKILL_RIGHT] {
+            adb::tap(point)?;
+            sleep(TAP_PAUSE);
+        }
+        ctx.battle_checks = 0;
+        ctx.zombies_used = false;
+        info!(step, "used start skills");
+    } else {
+        ctx.battle_checks += 1;
+        if ctx.battle_checks >= ZOMBIE_DELAY_CHECKS && !ctx.zombies_used {
+            adb::tap(SKILL_ZOMBIE)?;
+            sleep(TAP_PAUSE);
+            ctx.zombies_used = true;
+            info!(step, "used zombies skill");
+        }
+    }
+    Ok(())
+}
+
 pub fn run(
     classifier: &Classifier,
     max_steps: u32,
@@ -255,13 +287,7 @@ pub fn run(
             ctx.troops = count_troop_cards(&image);
             info!(step, troops = ctx.troops, "counted troop cards");
         }
-        if screen == Screen::Battle && !ctx.in_battle {
-            for point in [SKILL_ONE, SKILL_TWO] {
-                adb::tap(point)?;
-                sleep(TAP_PAUSE);
-            }
-            info!(step, "used battle skills");
-        }
+        use_battle_skills(&mut ctx, screen, step)?;
         let Some(mut point) = next_action(&mut ctx, screen) else {
             warn!(step, screen = screen.as_str(), "unknown screen, stopping");
             return Ok(());
