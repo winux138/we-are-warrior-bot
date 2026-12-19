@@ -252,7 +252,7 @@ const ANCHORS: &[(Screen, &[u8], Rect, f32)] = &[
             width: 620,
             height: 270,
         },
-        0.90,
+        0.97,
     ),
     (
         Screen::Stats,
