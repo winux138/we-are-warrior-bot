@@ -234,15 +234,7 @@ fn use_battle_skills(
     if screen != Screen::Battle {
         return Ok(());
     }
-    if !ctx.in_battle {
-        for point in [SKILL_LEFT, SKILL_RIGHT] {
-            adb::tap(point)?;
-            sleep(TAP_PAUSE);
-        }
-        ctx.battle_checks = 0;
-        ctx.zombies_used = false;
-        info!(step, "used start skills");
-    } else {
+    if ctx.in_battle {
         ctx.battle_checks += 1;
         if ctx.battle_checks >= ZOMBIE_DELAY_CHECKS && !ctx.zombies_used {
             adb::tap(SKILL_ZOMBIE)?;
@@ -250,6 +242,14 @@ fn use_battle_skills(
             ctx.zombies_used = true;
             info!(step, "used zombies skill");
         }
+    } else {
+        for point in [SKILL_LEFT, SKILL_RIGHT] {
+            adb::tap(point)?;
+            sleep(TAP_PAUSE);
+        }
+        ctx.battle_checks = 0;
+        ctx.zombies_used = false;
+        info!(step, "used start skills");
     }
     Ok(())
 }
