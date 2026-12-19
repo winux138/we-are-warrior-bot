@@ -41,7 +41,6 @@ const TAP_PAUSE: Duration = Duration::from_millis(150);
 const SCREEN_PAUSE: Duration = Duration::from_millis(600);
 const UNKNOWN_PAUSE: Duration = Duration::from_millis(400);
 const ZOMBIE_DELAY_CHECKS: u32 = 12;
-const STAGE_PROGRESS_PAUSE: Duration = Duration::from_millis(1500);
 
 #[derive(Debug, Error)]
 pub enum BotError {
@@ -102,9 +101,9 @@ impl Default for Context {
 
 const fn troop_point(troops: u32) -> Point {
     match troops {
-        0 | 1 => Point { x: 675, y: 2080 },
-        2 => Point { x: 780, y: 2080 },
-        _ => Point { x: 885, y: 2080 },
+        0 | 1 => Point { x: 675, y: 2135 },
+        2 => Point { x: 780, y: 2135 },
+        _ => Point { x: 885, y: 2135 },
     }
 }
 
@@ -167,7 +166,7 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             ctx.in_battle = true;
             Some(troop_point(ctx.troops))
         }
-        Screen::Unknown | Screen::StageProgress => None,
+        Screen::Unknown => None,
         Screen::Offer => {
             advance_upgrade_phase_after_offer(ctx);
             Some(OFFER_CLOSE)
@@ -317,11 +316,6 @@ pub fn run(
         if screen == Screen::FoodTab {
             ctx.troops = count_troop_cards(&image);
             info!(step, troops = ctx.troops, "counted troop cards");
-        }
-        if screen == Screen::StageProgress {
-            info!(step, "waiting on stage progress");
-            sleep(STAGE_PROGRESS_PAUSE);
-            continue;
         }
         use_battle_skills(&mut ctx, screen, step)?;
         let Some(mut point) = next_action(&mut ctx, screen) else {
