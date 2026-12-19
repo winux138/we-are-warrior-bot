@@ -33,7 +33,6 @@ const EVOLUTION_CONFIRM: Point = Point { x: 540, y: 1580 };
 const NEW_WORLD_CONTINUE: Point = Point { x: 540, y: 2000 };
 const STATS_CLOSE: Point = Point { x: 540, y: 1875 };
 const REWARD_CONTINUE: Point = Point { x: 540, y: 1200 };
-const STAGE_PROGRESS_CONTINUE: Point = Point { x: 690, y: 1980 };
 
 const STAGES: u32 = 6;
 const BATTLE_TAPS_PER_CHECK: u32 = 3;
@@ -41,7 +40,8 @@ const UNKNOWN_RETRIES: u32 = 5;
 const TAP_PAUSE: Duration = Duration::from_millis(150);
 const SCREEN_PAUSE: Duration = Duration::from_millis(600);
 const UNKNOWN_PAUSE: Duration = Duration::from_millis(400);
-const ZOMBIE_DELAY_CHECKS: u32 = 14;
+const ZOMBIE_DELAY_CHECKS: u32 = 12;
+const STAGE_PROGRESS_PAUSE: Duration = Duration::from_millis(1500);
 
 #[derive(Debug, Error)]
 pub enum BotError {
@@ -203,7 +203,7 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             Some(END_OF_BATTLE_CONTINUE)
         }
         Screen::EndOfBattle => Some(END_OF_BATTLE_CONTINUE),
-        Screen::StageProgress => Some(STAGE_PROGRESS_CONTINUE),
+        Screen::StageProgress => None,
         Screen::FoodTab => {
             ctx.check_evolution = false;
             match ctx.upgrade_phase {
@@ -318,6 +318,11 @@ pub fn run(
         if screen == Screen::FoodTab {
             ctx.troops = count_troop_cards(&image);
             info!(step, troops = ctx.troops, "counted troop cards");
+        }
+        if screen == Screen::StageProgress {
+            info!(step, "waiting on stage progress");
+            sleep(STAGE_PROGRESS_PAUSE);
+            continue;
         }
         use_battle_skills(&mut ctx, screen, step)?;
         let Some(mut point) = next_action(&mut ctx, screen) else {
