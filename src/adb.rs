@@ -1,4 +1,5 @@
 use std::process::Command;
+use std::time::Duration;
 use thiserror::Error;
 
 const PNG_MAGIC: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
@@ -45,6 +46,14 @@ pub fn tap(point: Point) -> std::result::Result<(), AdbError> {
     let x = point.x.to_string();
     let y = point.y.to_string();
     run(&["shell", "input", "tap", &x, &y])?;
+    Ok(())
+}
+
+pub fn hold(point: Point, duration: Duration) -> std::result::Result<(), AdbError> {
+    let x = point.x.to_string();
+    let y = point.y.to_string();
+    let millis = duration.as_millis().to_string();
+    run(&["shell", "input", "swipe", &x, &y, &x, &y, &millis])?;
     Ok(())
 }
 

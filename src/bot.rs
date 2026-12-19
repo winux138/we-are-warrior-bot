@@ -42,6 +42,7 @@ const TAP_PAUSE: Duration = Duration::from_millis(150);
 const SCREEN_PAUSE: Duration = Duration::from_millis(600);
 const UNKNOWN_PAUSE: Duration = Duration::from_millis(400);
 const ZOMBIE_DELAY_CHECKS: u32 = 12;
+const UPGRADE_HOLD: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Error)]
 pub enum BotError {
@@ -333,14 +334,19 @@ pub fn run(
             };
         }
 
+        let holds_food = screen == Screen::FoodTab && ctx.upgrade_phase == UpgradePhase::Food;
         let taps = if screen == Screen::Battle {
             BATTLE_TAPS_PER_CHECK
         } else {
             1
         };
-        for _ in 0..taps {
-            adb::tap(point)?;
-            sleep(TAP_PAUSE);
+        if holds_food {
+            adb::hold(point, UPGRADE_HOLD)?;
+        } else {
+            for _ in 0..taps {
+                adb::tap(point)?;
+                sleep(TAP_PAUSE);
+            }
         }
         info!(
             step,
@@ -348,6 +354,7 @@ pub fn run(
             x = point.x,
             y = point.y,
             taps,
+            hold = holds_food,
             "acted"
         );
         sleep(SCREEN_PAUSE);
