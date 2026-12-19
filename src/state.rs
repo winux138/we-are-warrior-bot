@@ -23,6 +23,7 @@ pub enum Screen {
     Notice,
     Victory,
     EndOfBattle,
+    StageProgress,
     Unknown,
 }
 
@@ -48,6 +49,7 @@ impl Screen {
             Self::Notice => "notice",
             Self::Victory => "victory",
             Self::EndOfBattle => "end_of_battle",
+            Self::StageProgress => "stage_progress",
             Self::Unknown => "unknown",
         }
     }
@@ -97,6 +99,17 @@ const ANCHORS: &[(Screen, &[u8], Rect, f32)] = &[
             height: 240,
         },
         0.98,
+    ),
+    (
+        Screen::StageProgress,
+        include_bytes!("../templates/stage_progress.png"),
+        Rect {
+            x: 500,
+            y: 1800,
+            width: 400,
+            height: 350,
+        },
+        0.99,
     ),
     (
         Screen::Battle,
@@ -419,6 +432,10 @@ mod tests {
             Screen::NewWorld,
         ),
         (include_bytes!("../fixtures/stats_popup.png"), Screen::Stats),
+        (
+            include_bytes!("../fixtures/stage_progress.png"),
+            Screen::StageProgress,
+        ),
     ];
 
     #[test]

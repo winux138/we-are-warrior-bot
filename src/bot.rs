@@ -33,8 +33,9 @@ const EVOLUTION_CONFIRM: Point = Point { x: 540, y: 1580 };
 const NEW_WORLD_CONTINUE: Point = Point { x: 540, y: 2000 };
 const STATS_CLOSE: Point = Point { x: 540, y: 1875 };
 const REWARD_CONTINUE: Point = Point { x: 540, y: 1200 };
+const STAGE_PROGRESS_CONTINUE: Point = Point { x: 690, y: 1980 };
 
-const BATTLES_PER_CYCLE: u32 = 3;
+const STAGES: u32 = 6;
 const BATTLE_TAPS_PER_CHECK: u32 = 3;
 const UNKNOWN_RETRIES: u32 = 5;
 const TAP_PAUSE: Duration = Duration::from_millis(150);
@@ -62,24 +63,60 @@ enum EventState {
     Inside,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum UpgradePhase {
+    #[default]
+    Troops,
+    Food,
+    Done,
+}
+
+#[derive(Debug)]
 struct Context {
     battles_done: u32,
     in_battle: bool,
     event: EventState,
     troops: u32,
-    upgrade_attempts: u32,
+    stage: u32,
+    upgrade_phase: UpgradePhase,
     check_evolution: bool,
     battle_checks: u32,
     zombies_used: bool,
 }
 
+impl Default for Context {
+    fn default() -> Self {
+        Self {
+            battles_done: 0,
+            in_battle: false,
+            event: EventState::Normal,
+            troops: 0,
+            stage: 1,
+            upgrade_phase: UpgradePhase::Troops,
+            check_evolution: false,
+            battle_checks: 0,
+            zombies_used: false,
+        }
+    }
+}
+
 const fn troop_point(troops: u32) -> Point {
     match troops {
-        0 | 1 => Point { x: 675, y: 2135 },
-        2 => Point { x: 780, y: 2135 },
-        _ => Point { x: 885, y: 2135 },
+        0 | 1 => Point { x: 675, y: 2080 },
+        2 => Point { x: 780, y: 2080 },
+        _ => Point { x: 885, y: 2080 },
     }
+}
+
+const fn next_stage(stage: u32) -> u32 {
+    if stage >= STAGES { 1 } else { stage + 1 }
+}
+
+const fn advance_upgrade_phase_after_offer(ctx: &mut Context) {
+    ctx.upgrade_phase = match ctx.upgrade_phase {
+        UpgradePhase::Troops => UpgradePhase::Food,
+        UpgradePhase::Food | UpgradePhase::Done => UpgradePhase::Done,
+    };
 }
 
 fn slot_has_card(image: &RgbImage, x: u32) -> bool {
@@ -132,15 +169,11 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
         }
         Screen::Unknown => None,
         Screen::Offer => {
-            if ctx.upgrade_attempts >= 3 {
-                ctx.upgrade_attempts = 6;
-            }
+            advance_upgrade_phase_after_offer(ctx);
             Some(OFFER_CLOSE)
         }
         Screen::OfferBolts => {
-            if ctx.upgrade_attempts >= 3 {
-                ctx.upgrade_attempts = 6;
-            }
+            advance_upgrade_phase_after_offer(ctx);
             Some(OFFER_BOLTS_CLOSE)
         }
         Screen::AdReward => Some(AD_CLOSE),
@@ -157,6 +190,8 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
         Screen::NewWorld => {
             ctx.troops = 0;
             ctx.battles_done = 0;
+            ctx.stage = 1;
+            ctx.upgrade_phase = UpgradePhase::Troops;
             Some(NEW_WORLD_CONTINUE)
         }
         Screen::Result => Some(RESULT_CONTINUE),
@@ -168,31 +203,25 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             Some(END_OF_BATTLE_CONTINUE)
         }
         Screen::EndOfBattle => Some(END_OF_BATTLE_CONTINUE),
+        Screen::StageProgress => Some(STAGE_PROGRESS_CONTINUE),
         Screen::FoodTab => {
             ctx.check_evolution = false;
-            if ctx.upgrade_attempts >= 6 {
-                ctx.upgrade_attempts = 0;
-                ctx.battles_done = 0;
-                Some(HOME_TAB)
-            } else {
-                let attempt = ctx.upgrade_attempts;
-                ctx.upgrade_attempts += 1;
-                let action = match attempt {
-                    0 => match ctx.troops {
-                        0 | 1 => TROOP_BUY_MID,
-                        2 => TROOP_BUY_RIGHT,
-                        _ => UPGRADE_BUY,
-                    },
-                    1 => {
-                        if ctx.troops < 3 {
-                            TROOP_BUY_RIGHT
-                        } else {
-                            UPGRADE_BUY
-                        }
+            match ctx.upgrade_phase {
+                UpgradePhase::Troops => match ctx.troops {
+                    0 | 1 => Some(TROOP_BUY_MID),
+                    2 => Some(TROOP_BUY_RIGHT),
+                    _ => {
+                        ctx.upgrade_phase = UpgradePhase::Food;
+                        Some(UPGRADE_BUY)
                     }
-                    _ => UPGRADE_BUY,
-                };
-                Some(action)
+                },
+                UpgradePhase::Food => Some(UPGRADE_BUY),
+                UpgradePhase::Done => {
+                    ctx.upgrade_phase = UpgradePhase::Troops;
+                    ctx.battles_done = 0;
+                    ctx.stage = next_stage(ctx.stage);
+                    Some(HOME_TAB)
+                }
             }
         }
         Screen::Home => {
@@ -203,9 +232,10 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             if matches!(ctx.event, EventState::Outside) {
                 Some(SHOP_TAB)
             } else if ctx.check_evolution
-                || ctx.battles_done >= BATTLES_PER_CYCLE
+                || ctx.battles_done >= ctx.stage
                 || (matches!(ctx.event, EventState::Inside) && ctx.troops == 0)
             {
+                ctx.upgrade_phase = UpgradePhase::Troops;
                 Some(FOOD_TAB)
             } else {
                 Some(HOME_START)
@@ -330,38 +360,69 @@ mod tests {
     use super::*;
 
     #[test]
-    fn plays_three_battles_then_upgrades_until_offer() {
-        let mut ctx = Context::default();
-        assert_eq!(next_action(&mut ctx, Screen::Home), Some(HOME_START));
-        for battle in 1..=BATTLES_PER_CYCLE {
-            assert_eq!(
-                next_action(&mut ctx, Screen::Battle),
-                Some(troop_point(ctx.troops))
-            );
-            assert_eq!(
-                next_action(&mut ctx, Screen::EndOfBattle),
-                Some(END_OF_BATTLE_CONTINUE)
-            );
-            let action = next_action(&mut ctx, Screen::Home);
-            if battle < BATTLES_PER_CYCLE {
-                assert_eq!(action, Some(HOME_START));
-            } else {
-                assert_eq!(action, Some(FOOD_TAB));
+    fn plays_stage_levels_then_upgrades_and_cycles() {
+        let mut ctx = Context {
+            troops: 3,
+            ..Context::default()
+        };
+        for expected_stage in 1..=STAGES {
+            assert_eq!(ctx.stage, expected_stage);
+            for level in 1..=expected_stage {
+                assert_eq!(next_action(&mut ctx, Screen::Home), Some(HOME_START));
+                assert_eq!(
+                    next_action(&mut ctx, Screen::Battle),
+                    Some(troop_point(ctx.troops))
+                );
+                let action = next_action(&mut ctx, Screen::Home);
+                if level < expected_stage {
+                    assert_eq!(action, Some(HOME_START));
+                } else {
+                    assert_eq!(action, Some(FOOD_TAB));
+                }
             }
+            assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
+            assert_eq!(
+                next_action(&mut ctx, Screen::OfferBolts),
+                Some(OFFER_BOLTS_CLOSE)
+            );
+            assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(HOME_TAB));
+            assert_eq!(ctx.battles_done, 0);
+            assert_eq!(ctx.stage, next_stage(expected_stage));
         }
+        assert_eq!(ctx.stage, 1);
+    }
 
-        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(TROOP_BUY_MID));
-        assert_eq!(
-            next_action(&mut ctx, Screen::FoodTab),
-            Some(TROOP_BUY_RIGHT)
-        );
-        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
-        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
-        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
-        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
+    #[test]
+    fn spams_food_upgrade_until_buy_coins_popup() {
+        let mut ctx = Context {
+            troops: 3,
+            upgrade_phase: UpgradePhase::Food,
+            ..Context::default()
+        };
+        for _ in 0..20 {
+            assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
+        }
+        assert_eq!(next_action(&mut ctx, Screen::Offer), Some(OFFER_CLOSE));
+        assert_eq!(ctx.upgrade_phase, UpgradePhase::Done);
         assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(HOME_TAB));
-        assert_eq!(next_action(&mut ctx, Screen::Home), Some(HOME_START));
-        assert_eq!(ctx.battles_done, 0);
+    }
+
+    #[test]
+    fn skips_troop_buy_after_offer_then_tries_food() {
+        let mut ctx = Context {
+            troops: 1,
+            ..Context::default()
+        };
+        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(TROOP_BUY_MID));
+        assert_eq!(next_action(&mut ctx, Screen::Offer), Some(OFFER_CLOSE));
+        assert_eq!(ctx.upgrade_phase, UpgradePhase::Food);
+        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
+        assert_eq!(
+            next_action(&mut ctx, Screen::OfferBolts),
+            Some(OFFER_BOLTS_CLOSE)
+        );
+        assert_eq!(ctx.upgrade_phase, UpgradePhase::Done);
+        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(HOME_TAB));
     }
 
     #[test]
@@ -425,22 +486,6 @@ mod tests {
             Some(EVOLUTION_CONFIRM)
         );
         assert!(!ctx.check_evolution);
-    }
-
-    #[test]
-    fn stops_upgrading_after_offer_from_food_speed() {
-        let mut ctx = Context::default();
-        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(TROOP_BUY_MID));
-        assert_eq!(
-            next_action(&mut ctx, Screen::FoodTab),
-            Some(TROOP_BUY_RIGHT)
-        );
-        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
-        assert_eq!(
-            next_action(&mut ctx, Screen::OfferBolts),
-            Some(OFFER_BOLTS_CLOSE)
-        );
-        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(HOME_TAB));
     }
 
     #[test]
