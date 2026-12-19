@@ -188,10 +188,10 @@ const ANCHORS: &[(Screen, &[u8], Rect, f32)] = &[
         Screen::ChestPopup,
         include_bytes!("../templates/chest_popup.png"),
         Rect {
-            x: 340,
-            y: 1680,
-            width: 400,
-            height: 260,
+            x: 300,
+            y: 1050,
+            width: 500,
+            height: 250,
         },
         0.97,
     ),
@@ -393,6 +393,10 @@ mod tests {
         );
         assert_eq!(
             classify(include_bytes!("../fixtures/chest_popup.png")),
+            Screen::ChestPopup
+        );
+        assert_eq!(
+            classify(include_bytes!("../fixtures/chest_popup_variant.png")),
             Screen::ChestPopup
         );
         assert_eq!(
