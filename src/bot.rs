@@ -167,7 +167,7 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             ctx.in_battle = true;
             Some(troop_point(ctx.troops))
         }
-        Screen::Unknown => None,
+        Screen::Unknown | Screen::StageProgress => None,
         Screen::Offer => {
             advance_upgrade_phase_after_offer(ctx);
             Some(OFFER_CLOSE)
@@ -203,7 +203,6 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             Some(END_OF_BATTLE_CONTINUE)
         }
         Screen::EndOfBattle => Some(END_OF_BATTLE_CONTINUE),
-        Screen::StageProgress => None,
         Screen::FoodTab => {
             ctx.check_evolution = false;
             match ctx.upgrade_phase {
