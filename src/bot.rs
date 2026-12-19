@@ -199,9 +199,7 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
         Screen::Result => Some(RESULT_CONTINUE),
         Screen::Summary => Some(SUMMARY_CONTINUE),
         Screen::Victory => {
-            if !matches!(ctx.event, EventState::Normal) {
-                ctx.check_evolution = true;
-            }
+            ctx.check_evolution = true;
             Some(END_OF_BATTLE_CONTINUE)
         }
         Screen::EndOfBattle => Some(END_OF_BATTLE_CONTINUE),
@@ -481,7 +479,6 @@ mod tests {
     #[test]
     fn checks_tab_two_for_evolution_after_victory() {
         let mut ctx = Context {
-            event: EventState::Inside,
             troops: 1,
             ..Context::default()
         };
