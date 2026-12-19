@@ -19,6 +19,7 @@ pub enum Screen {
     Evolution,
     NewWorld,
     Stats,
+    ChestReward,
     Notice,
     Victory,
     EndOfBattle,
@@ -43,6 +44,7 @@ impl Screen {
             Self::Evolution => "evolution",
             Self::NewWorld => "new_world",
             Self::Stats => "stats",
+            Self::ChestReward => "chest_reward",
             Self::Notice => "notice",
             Self::Victory => "victory",
             Self::EndOfBattle => "end_of_battle",
@@ -262,6 +264,17 @@ const ANCHORS: &[(Screen, &[u8], Rect, f32)] = &[
         0.97,
     ),
     (
+        Screen::ChestReward,
+        include_bytes!("../templates/chest_reward.png"),
+        Rect {
+            x: 100,
+            y: 850,
+            width: 860,
+            height: 410,
+        },
+        0.97,
+    ),
+    (
         Screen::Notice,
         include_bytes!("../templates/notice.png"),
         Rect {
@@ -324,112 +337,96 @@ impl Classifier {
 mod tests {
     use super::*;
 
-    fn classify(bytes: &[u8]) -> Screen {
-        let screen = RgbImage::decode(bytes).unwrap();
-        Classifier::load().unwrap().classify(&screen).unwrap()
-    }
+    const FIXTURES: &[(&[u8], Screen)] = &[
+        (include_bytes!("../fixtures/home.png"), Screen::Home),
+        (include_bytes!("../fixtures/home_after.png"), Screen::Home),
+        (
+            include_bytes!("../fixtures/battle_start.png"),
+            Screen::Battle,
+        ),
+        (
+            include_bytes!("../fixtures/battle_spawned.png"),
+            Screen::Battle,
+        ),
+        (
+            include_bytes!("../fixtures/after_battle_1.png"),
+            Screen::Result,
+        ),
+        (
+            include_bytes!("../fixtures/after_battle_2.png"),
+            Screen::EndOfBattle,
+        ),
+        (
+            include_bytes!("../fixtures/end_of_battle.png"),
+            Screen::EndOfBattle,
+        ),
+        (include_bytes!("../fixtures/summary.png"), Screen::Summary),
+        (include_bytes!("../fixtures/food_tab.png"), Screen::FoodTab),
+        (
+            include_bytes!("../fixtures/food_tab_event.png"),
+            Screen::FoodTab,
+        ),
+        (include_bytes!("../fixtures/coin_offer.png"), Screen::Offer),
+        (
+            include_bytes!("../fixtures/coin_offer_variant.png"),
+            Screen::Offer,
+        ),
+        (
+            include_bytes!("../fixtures/offer_bolts.png"),
+            Screen::OfferBolts,
+        ),
+        (include_bytes!("../fixtures/victory.png"), Screen::Victory),
+        (
+            include_bytes!("../fixtures/ad_reward.png"),
+            Screen::AdReward,
+        ),
+        (include_bytes!("../fixtures/shop.png"), Screen::Shop),
+        (
+            include_bytes!("../fixtures/chest_popup.png"),
+            Screen::ChestPopup,
+        ),
+        (
+            include_bytes!("../fixtures/chest_popup_variant.png"),
+            Screen::ChestPopup,
+        ),
+        (
+            include_bytes!("../fixtures/chest_reward.png"),
+            Screen::ChestReward,
+        ),
+        (
+            include_bytes!("../fixtures/event_intro.png"),
+            Screen::EventIntro,
+        ),
+        (
+            include_bytes!("../fixtures/event_intro_exit.png"),
+            Screen::EventExit,
+        ),
+        (
+            include_bytes!("../fixtures/event_battle.png"),
+            Screen::Battle,
+        ),
+        (
+            include_bytes!("../fixtures/event_battle_mid.png"),
+            Screen::Battle,
+        ),
+        (include_bytes!("../fixtures/notice.png"), Screen::Notice),
+        (
+            include_bytes!("../fixtures/world_preview.png"),
+            Screen::Evolution,
+        ),
+        (
+            include_bytes!("../fixtures/new_world.png"),
+            Screen::NewWorld,
+        ),
+        (include_bytes!("../fixtures/stats_popup.png"), Screen::Stats),
+    ];
 
     #[test]
     fn classifies_every_fixture() {
-        assert_eq!(
-            classify(include_bytes!("../fixtures/home.png")),
-            Screen::Home
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/home_after.png")),
-            Screen::Home
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/battle_start.png")),
-            Screen::Battle
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/battle_spawned.png")),
-            Screen::Battle
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/after_battle_1.png")),
-            Screen::Result
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/after_battle_2.png")),
-            Screen::EndOfBattle
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/end_of_battle.png")),
-            Screen::EndOfBattle
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/summary.png")),
-            Screen::Summary
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/food_tab.png")),
-            Screen::FoodTab
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/coin_offer.png")),
-            Screen::Offer
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/coin_offer_variant.png")),
-            Screen::Offer
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/offer_bolts.png")),
-            Screen::OfferBolts
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/victory.png")),
-            Screen::Victory
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/ad_reward.png")),
-            Screen::AdReward
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/shop.png")),
-            Screen::Shop
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/chest_popup.png")),
-            Screen::ChestPopup
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/chest_popup_variant.png")),
-            Screen::ChestPopup
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/event_intro.png")),
-            Screen::EventIntro
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/event_battle.png")),
-            Screen::Battle
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/event_battle_mid.png")),
-            Screen::Battle
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/notice.png")),
-            Screen::Notice
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/event_intro_exit.png")),
-            Screen::EventExit
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/world_preview.png")),
-            Screen::Evolution
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/new_world.png")),
-            Screen::NewWorld
-        );
-        assert_eq!(
-            classify(include_bytes!("../fixtures/stats_popup.png")),
-            Screen::Stats
-        );
+        let classifier = Classifier::load().unwrap();
+        for &(bytes, expected) in FIXTURES {
+            let image = RgbImage::decode(bytes).unwrap();
+            assert_eq!(classifier.classify(&image).unwrap(), expected);
+        }
     }
 }
