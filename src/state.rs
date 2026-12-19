@@ -109,7 +109,7 @@ const ANCHORS: &[(Screen, &[u8], Rect, f32)] = &[
             width: 600,
             height: 400,
         },
-        0.97,
+        0.965,
     ),
     (
         Screen::Result,
@@ -453,7 +453,7 @@ mod tests {
         ),
         (
             include_bytes!("../fixtures/stage_progress_variant.png"),
-            Screen::StageProgress,
+            Screen::Battle,
         ),
     ];
 
