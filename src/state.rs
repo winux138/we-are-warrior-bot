@@ -101,17 +101,6 @@ const ANCHORS: &[(Screen, &[u8], Rect, f32)] = &[
         0.98,
     ),
     (
-        Screen::StageProgress,
-        include_bytes!("../templates/stage_progress.png"),
-        Rect {
-            x: 500,
-            y: 1800,
-            width: 400,
-            height: 350,
-        },
-        0.99,
-    ),
-    (
         Screen::Battle,
         include_bytes!("../templates/battle.png"),
         Rect {
@@ -331,6 +320,17 @@ const ANCHORS: &[(Screen, &[u8], Rect, f32)] = &[
         },
         0.97,
     ),
+    (
+        Screen::StageProgress,
+        include_bytes!("../templates/stage_progress.png"),
+        Rect {
+            x: 30,
+            y: 225,
+            width: 300,
+            height: 90,
+        },
+        0.97,
+    ),
 ];
 
 impl Classifier {
@@ -450,6 +450,10 @@ mod tests {
         (
             include_bytes!("../fixtures/new_world_main.png"),
             Screen::NewWorld,
+        ),
+        (
+            include_bytes!("../fixtures/stage_progress_variant.png"),
+            Screen::StageProgress,
         ),
     ];
 
