@@ -126,8 +126,18 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             Some(troop_point(ctx.troops))
         }
         Screen::Unknown => None,
-        Screen::Offer => Some(OFFER_CLOSE),
-        Screen::OfferBolts => Some(OFFER_BOLTS_CLOSE),
+        Screen::Offer => {
+            if ctx.upgrade_attempts >= 3 {
+                ctx.upgrade_attempts = 6;
+            }
+            Some(OFFER_CLOSE)
+        }
+        Screen::OfferBolts => {
+            if ctx.upgrade_attempts >= 3 {
+                ctx.upgrade_attempts = 6;
+            }
+            Some(OFFER_BOLTS_CLOSE)
+        }
         Screen::AdReward => Some(AD_CLOSE),
         Screen::Shop => Some(SPACE_CHEST_GET),
         Screen::ChestPopup => Some(CHEST_BLUE_GET),
@@ -387,6 +397,22 @@ mod tests {
             Some(EVOLUTION_CONFIRM)
         );
         assert!(!ctx.check_evolution);
+    }
+
+    #[test]
+    fn stops_upgrading_after_offer_from_food_speed() {
+        let mut ctx = Context::default();
+        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(TROOP_BUY_MID));
+        assert_eq!(
+            next_action(&mut ctx, Screen::FoodTab),
+            Some(TROOP_BUY_RIGHT)
+        );
+        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
+        assert_eq!(
+            next_action(&mut ctx, Screen::OfferBolts),
+            Some(OFFER_BOLTS_CLOSE)
+        );
+        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(HOME_TAB));
     }
 
     #[test]
