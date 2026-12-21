@@ -143,7 +143,7 @@ fn rightmost_troop_card(image: &RgbImage) -> Option<Point> {
     }
     let &(start_x, end_x) = best_runs.last()?;
     Some(Point {
-        x: (start_x + end_x) / 2,
+        x: u32::midpoint(start_x, end_x),
         y: 2135,
     })
 }
