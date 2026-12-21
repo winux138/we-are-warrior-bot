@@ -109,6 +109,45 @@ const fn troop_point(troops: u32) -> Point {
     }
 }
 
+fn rightmost_troop_card(image: &RgbImage) -> Option<Point> {
+    let width = image.width();
+    let luminance = |x: u32, y: u32| -> i32 {
+        let idx = ((y * width + x) * 3) as usize;
+        let pixel = &image.pixels()[idx..idx + 3];
+        i32::from(pixel[0]) + i32::from(pixel[1]) + i32::from(pixel[2])
+    };
+    let mut best_runs: Vec<(u32, u32)> = Vec::new();
+    let mut best_total = 0u32;
+    for y in 1995..2015 {
+        let mut runs = Vec::new();
+        let mut start = None;
+        for x in 350..=1000 {
+            let edge = x < 1000 && (luminance(x, y) - luminance(x, y - 2)).abs() > 80;
+            if edge && start.is_none() {
+                start = Some(x);
+            } else if !edge && let Some(run_start) = start.take() {
+                let run_width = x - run_start;
+                if (80..=300).contains(&run_width) {
+                    runs.push((run_start, x - 1));
+                }
+            }
+        }
+        let total: u32 = runs
+            .iter()
+            .map(|&(start_x, end_x)| end_x - start_x + 1)
+            .sum();
+        if total > best_total {
+            best_total = total;
+            best_runs = runs;
+        }
+    }
+    let &(start_x, end_x) = best_runs.last()?;
+    Some(Point {
+        x: (start_x + end_x) / 2,
+        y: 2135,
+    })
+}
+
 const fn next_stage(stage: u32) -> u32 {
     if stage >= STAGES { 1 } else { stage + 1 }
 }
@@ -327,6 +366,11 @@ pub fn run(
             warn!(step, screen = screen.as_str(), "unknown screen, stopping");
             return Ok(());
         };
+        if screen == Screen::Battle
+            && let Some(card) = rightmost_troop_card(&image)
+        {
+            point = card;
+        }
         if screen == Screen::Shop
             && let Some(found) = template::locate(&image, &get_button, None, 0.98)?
         {
@@ -455,6 +499,25 @@ mod tests {
         assert_eq!(next_action(&mut ctx, Screen::Home), Some(HOME_START));
         assert_eq!(next_action(&mut ctx, Screen::Battle), Some(troop_point(1)));
         assert_eq!(next_action(&mut ctx, Screen::Notice), Some(NOTICE_CLOSE));
+    }
+
+    #[test]
+    fn finds_rightmost_troop_card_in_battle() {
+        let one = RgbImage::decode(include_bytes!("../fixtures/battle_main_one.png")).unwrap();
+        let two = RgbImage::decode(include_bytes!("../fixtures/battle_two_cards.png")).unwrap();
+        let old_three = RgbImage::decode(include_bytes!("../fixtures/battle_start.png")).unwrap();
+        let event = RgbImage::decode(include_bytes!("../fixtures/event_battle.png")).unwrap();
+        let one_card = rightmost_troop_card(&one).unwrap();
+        let two_cards = rightmost_troop_card(&two).unwrap();
+        let old_card = rightmost_troop_card(&old_three).unwrap();
+        let event_card = rightmost_troop_card(&event).unwrap();
+        assert!(one_card.x > 600 && one_card.x < 760);
+        assert!(two_cards.x > 700 && two_cards.x < 850);
+        assert!(old_card.x > 800 && old_card.x < 950);
+        assert!(event_card.x > 600 && event_card.x < 760);
+        for card in [one_card, two_cards, old_card, event_card] {
+            assert_eq!(card.y, 2135);
+        }
     }
 
     #[test]
