@@ -67,7 +67,8 @@ enum EventState {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 enum UpgradePhase {
     #[default]
-    Troops,
+    TroopMid,
+    TroopRight,
     Food,
     Done,
 }
@@ -93,7 +94,7 @@ impl Default for Context {
             event: EventState::Normal,
             troops: 0,
             stage: 1,
-            upgrade_phase: UpgradePhase::Troops,
+            upgrade_phase: UpgradePhase::TroopMid,
             check_evolution: false,
             battle_checks: 0,
             zombies_used: false,
@@ -154,7 +155,7 @@ const fn next_stage(stage: u32) -> u32 {
 
 const fn advance_upgrade_phase_after_offer(ctx: &mut Context) {
     ctx.upgrade_phase = match ctx.upgrade_phase {
-        UpgradePhase::Troops => UpgradePhase::Food,
+        UpgradePhase::TroopMid | UpgradePhase::TroopRight => UpgradePhase::Food,
         UpgradePhase::Food | UpgradePhase::Done => UpgradePhase::Done,
     };
 }
@@ -223,7 +224,12 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
         Screen::EventIntro | Screen::EventExit => Some(EVENT_INTRO_ENTER),
         Screen::Notice => Some(NOTICE_CLOSE),
         Screen::Stats => {
-            ctx.upgrade_phase = UpgradePhase::Food;
+            ctx.upgrade_phase = match ctx.upgrade_phase {
+                UpgradePhase::TroopMid => UpgradePhase::TroopRight,
+                UpgradePhase::TroopRight | UpgradePhase::Food | UpgradePhase::Done => {
+                    UpgradePhase::Food
+                }
+            };
             Some(STATS_CLOSE)
         }
         Screen::ConnectAccount => Some(CONNECT_CLOSE),
@@ -236,7 +242,7 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
             ctx.troops = 0;
             ctx.battles_done = 0;
             ctx.stage = 1;
-            ctx.upgrade_phase = UpgradePhase::Troops;
+            ctx.upgrade_phase = UpgradePhase::TroopMid;
             Some(NEW_WORLD_CONTINUE)
         }
         Screen::Result => Some(RESULT_CONTINUE),
@@ -249,17 +255,11 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
         Screen::FoodTab => {
             ctx.check_evolution = false;
             match ctx.upgrade_phase {
-                UpgradePhase::Troops => match ctx.troops {
-                    0 | 1 => Some(TROOP_BUY_MID),
-                    2 => Some(TROOP_BUY_RIGHT),
-                    _ => {
-                        ctx.upgrade_phase = UpgradePhase::Food;
-                        Some(UPGRADE_BUY)
-                    }
-                },
+                UpgradePhase::TroopMid => Some(TROOP_BUY_MID),
+                UpgradePhase::TroopRight => Some(TROOP_BUY_RIGHT),
                 UpgradePhase::Food => Some(UPGRADE_BUY),
                 UpgradePhase::Done => {
-                    ctx.upgrade_phase = UpgradePhase::Troops;
+                    ctx.upgrade_phase = UpgradePhase::TroopMid;
                     ctx.battles_done = 0;
                     ctx.stage = next_stage(ctx.stage);
                     Some(HOME_TAB)
@@ -277,7 +277,7 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
                 || ctx.battles_done >= ctx.stage
                 || (matches!(ctx.event, EventState::Inside) && ctx.troops == 0)
             {
-                ctx.upgrade_phase = UpgradePhase::Troops;
+                ctx.upgrade_phase = UpgradePhase::TroopMid;
                 Some(FOOD_TAB)
             } else {
                 Some(HOME_START)
@@ -433,6 +433,7 @@ mod tests {
                     assert_eq!(action, Some(FOOD_TAB));
                 }
             }
+            ctx.upgrade_phase = UpgradePhase::Food;
             assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(UPGRADE_BUY));
             assert_eq!(
                 next_action(&mut ctx, Screen::OfferBolts),
@@ -476,6 +477,20 @@ mod tests {
         );
         assert_eq!(ctx.upgrade_phase, UpgradePhase::Done);
         assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(HOME_TAB));
+    }
+
+    #[test]
+    fn tries_third_troop_after_stats_from_unlocked_second() {
+        let mut ctx = Context::default();
+        assert_eq!(next_action(&mut ctx, Screen::FoodTab), Some(TROOP_BUY_MID));
+        assert_eq!(next_action(&mut ctx, Screen::Stats), Some(STATS_CLOSE));
+        assert_eq!(ctx.upgrade_phase, UpgradePhase::TroopRight);
+        assert_eq!(
+            next_action(&mut ctx, Screen::FoodTab),
+            Some(TROOP_BUY_RIGHT)
+        );
+        assert_eq!(next_action(&mut ctx, Screen::Stats), Some(STATS_CLOSE));
+        assert_eq!(ctx.upgrade_phase, UpgradePhase::Food);
     }
 
     #[test]
