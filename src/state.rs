@@ -459,6 +459,7 @@ mod tests {
             include_bytes!("../fixtures/connect_account.png"),
             Screen::ConnectAccount,
         ),
+        (include_bytes!("../fixtures/stats_new.png"), Screen::Stats),
     ];
 
     #[test]

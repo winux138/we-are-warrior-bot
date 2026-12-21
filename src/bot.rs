@@ -183,7 +183,10 @@ const fn next_action(ctx: &mut Context, screen: Screen) -> Option<Point> {
         Screen::ChestPopup => Some(CHEST_BLUE_GET),
         Screen::EventIntro | Screen::EventExit => Some(EVENT_INTRO_ENTER),
         Screen::Notice => Some(NOTICE_CLOSE),
-        Screen::Stats => Some(STATS_CLOSE),
+        Screen::Stats => {
+            ctx.upgrade_phase = UpgradePhase::Food;
+            Some(STATS_CLOSE)
+        }
         Screen::ConnectAccount => Some(CONNECT_CLOSE),
         Screen::ChestReward => Some(REWARD_CONTINUE),
         Screen::Evolution => {
