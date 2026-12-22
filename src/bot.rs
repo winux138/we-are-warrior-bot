@@ -19,6 +19,7 @@ const TROOP_BUY_RIGHT: Point = Point { x: 840, y: 1015 };
 /// Red close cross on the coin offer popup. Never tap any purchase button there.
 const OFFER_CLOSE: Point = Point { x: 540, y: 1455 };
 const OFFER_BOLTS_CLOSE: Point = Point { x: 540, y: 1505 };
+const HERO_SPAWN: Point = Point { x: 160, y: 2045 };
 const SKILL_LEFT: Point = Point { x: 562, y: 1816 };
 const SKILL_ZOMBIE: Point = Point { x: 751, y: 1816 };
 const SKILL_RIGHT: Point = Point { x: 940, y: 1816 };
@@ -386,11 +387,16 @@ pub fn run(
         } else {
             1
         };
+        let taps_hero = screen == Screen::Battle;
         if holds_food {
             adb::hold(point, UPGRADE_HOLD)?;
         } else {
             for _ in 0..taps {
                 adb::tap(point)?;
+                sleep(TAP_PAUSE);
+            }
+            if taps_hero {
+                adb::tap(HERO_SPAWN)?;
                 sleep(TAP_PAUSE);
             }
         }
@@ -401,6 +407,7 @@ pub fn run(
             y = point.y,
             taps,
             hold = holds_food,
+            hero = taps_hero,
             "acted"
         );
         sleep(SCREEN_PAUSE);
