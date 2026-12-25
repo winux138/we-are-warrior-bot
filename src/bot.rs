@@ -25,7 +25,7 @@ const SKILL_LEFT: Point = Point { x: 562, y: 1816 };
 const SKILL_ZOMBIE: Point = Point { x: 751, y: 1816 };
 const SKILL_RIGHT: Point = Point { x: 940, y: 1816 };
 /// Red close cross on the rewarded-ad popup. Never tap any claim button there.
-const AD_CLOSE: Point = Point { x: 540, y: 2070 };
+const AD_CLOSE: Point = Point { x: 540, y: 2050 };
 const NOTICE_CLOSE: Point = Point { x: 540, y: 1815 };
 const SHOP_TAB: Point = Point { x: 930, y: 2230 };
 const SPACE_CHEST_GET: Point = Point { x: 885, y: 1975 };
