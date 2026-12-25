@@ -11,7 +11,7 @@ pub enum Screen {
     FoodTab,
     Offer,
     OfferBolts,
-    OfferOrbs,
+    OfferCurrency,
     AdReward,
     Shop,
     ChestPopup,
@@ -38,7 +38,7 @@ impl Screen {
             Self::FoodTab => "food_tab",
             Self::Offer => "offer",
             Self::OfferBolts => "offer_bolts",
-            Self::OfferOrbs => "offer_orbs",
+            Self::OfferCurrency => "offer_currency",
             Self::AdReward => "ad_reward",
             Self::Shop => "shop",
             Self::ChestPopup => "chest_popup",
@@ -169,15 +169,15 @@ const ANCHORS: &[(Screen, &[u8], Rect, f32)] = &[
         0.97,
     ),
     (
-        Screen::OfferOrbs,
-        include_bytes!("../templates/offer_orbs.png"),
+        Screen::OfferCurrency,
+        include_bytes!("../templates/offer_currency.png"),
         Rect {
             x: 330,
-            y: 650,
-            width: 420,
-            height: 150,
+            y: 740,
+            width: 360,
+            height: 110,
         },
-        0.97,
+        0.98,
     ),
     (
         Screen::AdReward,
@@ -475,7 +475,11 @@ mod tests {
         (include_bytes!("../fixtures/stats_new.png"), Screen::Stats),
         (
             include_bytes!("../fixtures/offer_orbs.png"),
-            Screen::OfferOrbs,
+            Screen::OfferCurrency,
+        ),
+        (
+            include_bytes!("../fixtures/offer_candy.png"),
+            Screen::OfferCurrency,
         ),
         (
             include_bytes!("../fixtures/ad_reward_new.png"),
