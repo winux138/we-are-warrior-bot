@@ -183,10 +183,10 @@ const ANCHORS: &[(Screen, &[u8], Rect, f32)] = &[
         Screen::AdReward,
         include_bytes!("../templates/ad_reward.png"),
         Rect {
-            x: 200,
-            y: 250,
-            width: 700,
-            height: 450,
+            x: 340,
+            y: 600,
+            width: 400,
+            height: 130,
         },
         0.97,
     ),
@@ -476,6 +476,10 @@ mod tests {
         (
             include_bytes!("../fixtures/offer_orbs.png"),
             Screen::OfferOrbs,
+        ),
+        (
+            include_bytes!("../fixtures/ad_reward_new.png"),
+            Screen::AdReward,
         ),
     ];
 
